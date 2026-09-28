@@ -13,8 +13,8 @@ them is being inside them.
 
 ## Transurfia: Walking on a translation surface
 
-[`projects/transurfia/`](projects/transurfia/) ·
-[open](https://chrzzl.github.io/projects/transurfia/)
+[`transurfia/`](transurfia/) ·
+[open](https://chrzzl.github.io/transurfia/)
 
 A finite, flat world with no walls and no edges. The floor is an L made of three
 square tiles whose boundary edges are glued in pairs: walk off one edge and you

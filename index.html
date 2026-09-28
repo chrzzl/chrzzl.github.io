@@ -27,6 +27,9 @@
     }
 
     .card {
+      display: block;
+      text-decoration: none;
+      color: white;
       background: #1a1a1a;
       border-radius: 8px;
       overflow: hidden;
@@ -46,45 +49,44 @@
       display: block;
     }
 
-    .card a {
+    .card-title {
       display: block;
       padding: 1rem;
       font-weight: bold;
-      text-decoration: none;
-      color: white;
     }
 
-    .card a:hover {
+    .card:hover .card-title,
+    .card:focus-visible .card-title {
       color: #00c8ff;
     }
   </style>
 </head>
 <body>
   <h1>🚀 Welcome, you sexy traveler through cyberspace!</h1>
-  <p>I, sweet sweet webpage, show you some really stuffy stuff.</h1>
+  <p>I, sweet sweet webpage, show you some really stuffy stuff.</p>
   <p>Pick a portal below to see mindbending worlds.</p>
 
   <div class="grid">
-    <div class="card">
-      <img src="projects/transurfia/thumbnail.webp" alt="Transurfia" />
-      <a href="projects/transurfia/index.html">Transurfia: Walking on a translation surface</a>
-    </div>
-    <div class="card">
-      <img src="projects/vr_organ/thumbnail.webp" alt="VR Organ Viewer" />
-      <a href="projects/vr_organ/index.html">VR Organ Viewer</a>
-    </div>
-    <div class="card">
-      <img src="projects/vr_organ/thumbnail_controllers2.webp" alt="Interactive VR Organ Viewer" />
-      <a href="projects/vr_organ/index_controllers.html">Interactive VR Organ Viewer</a>
-    </div>
-    <div class="card">
-      <img src="projects/vr_worms/thumbnail.webp" alt="Interactive VR C.Elegans Viewer" />
-      <a href="projects/vr_worms/index.html">Interactive VR C.Elegans Viewer</a>
-    </div>
-    <div class="card">
-      <img src="projects/vr_cubes/thumbnail.webp" alt="Cubes in VR" />
-      <a href="projects/vr_cubes/index.html">Cubes in VR</a>
-    </div>
+    <a class="card" href="transurfia/">
+      <img src="transurfia/thumbnail.webp" alt="" />
+      <span class="card-title">Transurfia: Walking on a translation surface</span>
+    </a>
+    <a class="card" href="projects/vr_organ/index.html">
+      <img src="projects/vr_organ/thumbnail.webp" alt="" />
+      <span class="card-title">VR Organ Viewer</span>
+    </a>
+    <a class="card" href="projects/vr_organ/index_controllers.html">
+      <img src="projects/vr_organ/thumbnail_controllers2.webp" alt="" />
+      <span class="card-title">Interactive VR Organ Viewer</span>
+    </a>
+    <a class="card" href="projects/vr_worms/index.html">
+      <img src="projects/vr_worms/thumbnail.webp" alt="" />
+      <span class="card-title">Interactive VR C.Elegans Viewer</span>
+    </a>
+    <a class="card" href="projects/vr_cubes/index.html">
+      <img src="projects/vr_cubes/thumbnail.webp" alt="" />
+      <span class="card-title">Cubes in VR</span>
+    </a>
   </div>
 </body>
 </html>

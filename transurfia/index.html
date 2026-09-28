@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Transurfia: walking on a translation surface</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="hud"></div>
+      <!-- Shown only on touch devices, by app.js, and faded after
+           DEMO.noteSeconds or on a tap. -->
+      <div id="demo-note" class="hidden">
+        <strong>Interactive exploration is available on desktop.</strong>
+        <span>You're viewing an automatic demonstration of the surface.</span>
+      </div>
+
+      <!-- The way out of the demo, and deliberately NOT inside #demo-note,
+           which fades after a few seconds. Device detection has now been wrong
+           twice on real hardware; whatever it decides, a visitor who can see
+           this is one tap from the version they wanted, and does not have to
+           know that ?mode= exists. -->
+      <a id="demo-switch" class="hidden" href="?mode=interactive">Play it yourself &rsaquo;</a>
+      <div id="blocker">
+        <div>
+          <h1>Welcome to Transurfia</h1>
+          <div class="subtitle">Explore living on an L-shaped translation surface.</div>
+          <div class="subtitle">The surface consists of three square tiles such that opposite sides are glued together.</div>
+          <div class="keys">
+            <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move &nbsp;·&nbsp; mouse to look<br />
+            <kbd>C</kbd> show / hide columns &nbsp;·&nbsp; <kbd>T</kbd> change ground style<br />
+            <kbd>Esc</kbd> release cursor<br />
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Preflight. A CLASSIC script, on purpose and load-bearing: one of the
+         things it reports is "this browser cannot run modules", which a module
+         could not report. It runs before the import map and before main.js, and
+         it sits after #blocker so the element is there to write into.
+
+         If it finds a problem it replaces the welcome text with the reason and
+         main.js declines to start. If it finds none it arms a watchdog, so that
+         a module failing to load — a browser too old for import maps, a 404 on
+         the three.js build — still ends in an explanation rather than in a
+         welcome screen that never responds. -->
+    <script src="src/preflight.js"></script>
+
+    <!-- The one edit this copy carries over the source project, which is a Vite
+         app and resolves `three` from node_modules. Nothing is bundled here, so
+         the bare specifier is mapped to this repository's own three build. -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "../build/three.module.js"
+        }
+      }
+    </script>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
