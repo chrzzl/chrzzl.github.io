@@ -86,6 +86,7 @@ export function startOrganViewer({ controls = false } = {}) {
       rotUD: 0,
       colormap: 1,
       useIsoSurface: 1,
+      lighting: 1,
     };
   }
 
@@ -153,6 +154,7 @@ export function startOrganViewer({ controls = false } = {}) {
       uniforms['u_renderstyle'].value = organParams[organ].useIsoSurface;
       uniforms['u_renderthreshold'].value = organParams[organ].threshold;
       uniforms['u_cmdata'].value = cmtextures[organParams[organ].colormap];
+      uniforms['u_lighting'].value = organParams[organ].lighting;
 
       const geometry = new THREE.BoxGeometry(sx, sy, sz);
       geometry.translate(sx / 2, sy / 2, sz / 2);
@@ -255,6 +257,9 @@ export function startOrganViewer({ controls = false } = {}) {
       });
       dataGui.add(params, 'threshold', 0, 1, 0.01).name('Isosurf. Threshold').onChange((v) => {
         setUniform(organ, 'u_renderthreshold', v);
+      });
+      dataGui.add(params, 'lighting', 0, 1, 0.05).name('Lighting old <> new').onChange((v) => {
+        setUniform(organ, 'u_lighting', v);
       });
       addColormapSlider(dataGui, 'Colormap', params.colormap, (id) => {
         params.colormap = id;

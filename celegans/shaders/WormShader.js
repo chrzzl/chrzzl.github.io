@@ -20,7 +20,8 @@ const WormShader = {
 		'u_cuttingthreshold': { value: 0.0 },
 		'u_maxlabel': { value: 700.0 },
 		'u_data': { value: null },
-		'u_cmdata': { value: null }
+		'u_cmdata': { value: null },
+		'u_lighting': { value: 1.0 }
 	},
 
 	vertexShader: /* glsl */`
@@ -73,6 +74,7 @@ const WormShader = {
 
 				uniform sampler3D u_data;
 				uniform sampler2D u_cmdata;
+				uniform float u_lighting;	// 0 = classic tinted Phong, 1 = neutral with rim light and AO
 
 				varying vec3 v_position;
 				varying vec4 v_nearpos;
@@ -88,6 +90,7 @@ const WormShader = {
 				#endif
 				const int REFINEMENT_STEPS = 4;
 				const int BISECTION_STEPS = 5;
+				const int AO_SAMPLES = 4;
 				const float relative_step_size = 1.0;
 				const vec4 ambient_color = vec4(0.2, 0.4, 0.2, 1.0);
 				const vec4 diffuse_color = vec4(0.8, 0.2, 0.2, 1.0);
@@ -250,6 +253,24 @@ const WormShader = {
 				}
 
 
+				// Ambient occlusion, cheaply: how filled the space just outside the
+				// surface is, from a few samples along out_dir (pointing away from the
+				// surface, into the open) at growing distances
+				// (3, 6, 12, 24 voxels; nearer ones weigh more). 1 = open, lower = in a crevice.
+				float ambient_occlusion(vec3 loc, vec3 out_dir) {
+						float occlusion = 0.0;
+						float weight = 0.5;
+						float dist = 3.0;
+						for (int i = 0; i < AO_SAMPLES; i++) {
+								float s = sample1(loc + out_dir * dist / u_size);
+								occlusion += weight * smoothstep(0.9 * u_renderthreshold, 1.3 * u_renderthreshold, s);
+								dist *= 2.0;
+								weight *= 0.5;
+						}
+						return clamp(1.0 - 0.7 * occlusion, 0.0, 1.0);
+				}
+
+
 				vec4 add_lighting(float val, vec3 loc, vec3 step, vec3 view_ray) {
 					// View direction
 					vec3 V = normalize(view_ray);
@@ -290,11 +311,27 @@ const WormShader = {
 					vec3 H             = normalize(L + V);
 					float specularTerm = pow(max(dot(H, N), 0.0), shininess);
 
-					// Compose with same globals
+					// Classic: tinted Phong with a tight highlight
 					vec4 color = apply_colormap(val);
 					vec4 final_color =
 						color * (ambient_color + diffuse_color * lambertTerm) +
 						specular_color * specularTerm;
+
+					// New: neutral light, so colormaps show their real colours, with
+					// ambient occlusion in crevices, a soft highlight, and a Fresnel rim
+					// light that makes silhouettes glow in the map's own colour
+					if (u_lighting > 0.0) {
+							// N points away from the viewer here (see the flip above): probe
+							// the open side, towards the viewer
+							float ao = ambient_occlusion(loc, -N);
+							float facing = max(dot(N, V), 0.0);
+							float rim = pow(1.0 - facing, 3.0);
+							float soft_specular = pow(max(dot(H, N), 0.0), 60.0);
+							vec3 lit = color.rgb * (0.35 * ao + 0.85 * lambertTerm * mix(1.0, ao, 0.5))
+								+ 0.3 * soft_specular * ao
+								+ 0.6 * rim * mix(color.rgb, vec3(1.0), 0.3);
+							final_color.rgb = mix(final_color.rgb, lit, u_lighting);
+					}
 
 					final_color.a = color.a;
 					return final_color;
