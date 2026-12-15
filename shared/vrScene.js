@@ -17,8 +17,13 @@ export const VR_POSITION = new THREE.Vector3(0, 1.7, 0);
 // placed at the top of the page.
 export function createXRRenderer() {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
+  // sharp on HiDPI screens; capped, as ray marching costs per pixel
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.xr.enabled = true;
+  // in VR, render the edges of the view at lower resolution (three's default
+  // today, set explicitly as the volume shaders depend on it for frame rate)
+  renderer.xr.setFoveation(1);
   document.body.appendChild(renderer.domElement);
 
   const vrButton = VRButton.createButton(renderer);
@@ -29,6 +34,46 @@ export function createXRRenderer() {
   document.body.appendChild(vrButton);
 
   return renderer;
+}
+
+/**
+ * Animation loop that renders on the desktop only while something happens:
+ * input, loading, orbit damping, or `alwaysRender()` (e.g. an animation). A
+ * still scene then costs no GPU time, which matters for the ray-marched
+ * volumes on laptops. In VR every frame is rendered.
+ *
+ * `onFrame()` runs every frame before rendering; returning true means the
+ * view changed (e.g. OrbitControls.update() while damping).
+ */
+export function startRenderLoop(renderer, scene, camera, { onFrame = () => false, alwaysRender = () => false } = {}) {
+  const AWAKE_MS = 1000; // keep rendering this long after the last activity
+  let awakeUntil = 0;
+  const wake = () => { awakeUntil = performance.now() + AWAKE_MS; };
+
+  // capture phase on window: before anything can stop the event
+  const options = { capture: true, passive: true };
+  for (const type of ['pointerdown', 'pointerup', 'wheel', 'keydown', 'input', 'change', 'click', 'resize']) {
+    window.addEventListener(type, wake, options);
+  }
+  window.addEventListener('pointermove', (event) => { if (event.buttons) wake(); }, options);
+
+  // every finished file (volumes, colormaps) may change the picture
+  const manager = THREE.DefaultLoadingManager;
+  const previousOnProgress = manager.onProgress;
+  manager.onProgress = (...args) => {
+    wake();
+    if (previousOnProgress) previousOnProgress(...args);
+  };
+  renderer.xr.addEventListener('sessionend', wake);
+
+  wake();
+  renderer.setAnimationLoop(() => {
+    if (onFrame()) wake();
+    if (renderer.xr.isPresenting || alwaysRender() || performance.now() < awakeUntil) {
+      renderer.render(scene, camera);
+    }
+  });
+  return { wake };
 }
 
 export function resizeWithWindow(camera, renderer) {

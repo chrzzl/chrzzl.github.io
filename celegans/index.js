@@ -9,7 +9,7 @@ import {
   VR_POSITION, createXRRenderer, resizeWithWindow, addControllers, createPanelGroup,
   createPanelDock, placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
   GRADIENT_COLORMAPS, addColormapSlider,
-  addDesktopControls, addDesktopHint, volumeStepLimit,
+  addDesktopControls, addDesktopHint, volumeStepLimit, startRenderLoop,
 } from '../shared/vrScene.js';
 import { createLoadingOverlay } from '../shared/loading.js';
 import { WormShader } from './shaders/WormShader.js';
@@ -123,9 +123,8 @@ resizeWithWindow(camera, renderer);
 
 // GUI panels need no per-frame update: HTMLMesh redraws itself when the
 // panel's DOM changes.
-renderer.setAnimationLoop(() => {
-  if (!renderer.xr.isPresenting) desktop.controls.update();
-  renderer.render(scene, camera);
+startRenderLoop(renderer, scene, camera, {
+  onFrame: () => !renderer.xr.isPresenting && desktop.controls.update(),
 });
 
 // ---------------------------------------------------------------------------

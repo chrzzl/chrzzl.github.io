@@ -15,7 +15,7 @@ import {
   VR_POSITION, createXRRenderer, resizeWithWindow, addControllers, createPanelGroup,
   createPanelDock, placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
   GRADIENT_COLORMAPS, addColormapSlider,
-  addDesktopControls, addDesktopHint, volumeStepLimit,
+  addDesktopControls, addDesktopHint, volumeStepLimit, startRenderLoop,
 } from '../shared/vrScene.js';
 import { createLoadingOverlay } from '../shared/loading.js';
 import { VolumeRenderShader1 } from './shaders/VolumeShader.js';
@@ -116,14 +116,16 @@ export function startOrganViewer({ controls = false } = {}) {
   addDesktopHint(renderer);
   resizeWithWindow(camera, renderer);
 
-  renderer.setAnimationLoop(() => {
-    if (!renderer.xr.isPresenting) desktop.controls.update();
-    if (!controlsOn) {
-      for (const organ of organs) rotatingGroups[organ].rotation.y += ROTATION_SPEED;
-    }
-    // GUI panels need no per-frame update: HTMLMesh redraws itself when the
-    // panel's DOM changes.
-    renderer.render(scene, camera);
+  // GUI panels need no per-frame update: HTMLMesh redraws itself when the
+  // panel's DOM changes.
+  startRenderLoop(renderer, scene, camera, {
+    onFrame: () => {
+      if (!controlsOn) {
+        for (const organ of organs) rotatingGroups[organ].rotation.y += ROTATION_SPEED;
+      }
+      return !renderer.xr.isPresenting && desktop.controls.update();
+    },
+    alwaysRender: () => !controlsOn, // the organs turn
   });
 
   // -------------------------------------------------------------------------
