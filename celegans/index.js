@@ -3,12 +3,11 @@
 // can be compared by eye.
 import * as THREE from 'three';
 import { NRRDLoader } from 'three/addons/loaders/NRRDLoader.js';
-import { HTMLMesh } from 'three/addons/interactive/HTMLMesh.js';
 import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 
 import {
   VR_POSITION, createXRRenderer, resizeWithWindow, addControllers, createPanelGroup,
-  placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
+  createPanelDock, placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
   addDesktopControls, addDesktopHint, volumeStepLimit,
 } from '../shared/vrScene.js';
 import { createLoadingOverlay } from '../shared/loading.js';
@@ -115,8 +114,8 @@ addCylindricalFloor(scene);
 
 const renderer = createXRRenderer();
 const controllers = addControllers(scene, renderer);
-const panelGroup = addWormPanels();
-const desktop = addDesktopControls(camera, renderer, { target: center, panelGroup });
+addWormPanels();
+const desktop = addDesktopControls(camera, renderer, { target: center });
 addCredits(renderer, CREDITS);
 addDesktopHint(renderer);
 resizeWithWindow(camera, renderer);
@@ -211,11 +210,12 @@ function setUniform(worm, name, value) {
 }
 
 // ---------------------------------------------------------------------------
-// GUI: three VR panels side by side in front of the viewer
+// GUI: in VR three panels side by side in front of the viewer, on the desktop
+// the same three in the top left corner
 // ---------------------------------------------------------------------------
 
 function addWormPanels() {
-  const panelGroup = createPanelGroup(scene, renderer, camera, controllers);
+  const panels = createPanelDock(renderer, createPanelGroup(scene, renderer, camera, controllers));
   const placement = { distance: 2, height: 0.5, scale: 6.0 };
   const sideOffset = 1.5;
   const guiWidth = 250;
@@ -235,7 +235,6 @@ function addWormPanels() {
     setUniform('gt_mask', 'u_cmdata', v ? cmtextures[5] : cmtextures[1]);
     setUniform('stardist_mask', 'u_renderstyle', v ? 2 : 1);
   });
-  dataGui.domElement.style.visibility = 'hidden';
 
   // Transforms panel (right)
   const transformsGui = new GUI({ width: guiWidth });
@@ -247,7 +246,6 @@ function addWormPanels() {
     for (const worm of volumes) rotatingGroups[worm].rotation.x = v * deg;
   });
   transformsGui.add(transformParams, 'leftrightOffset', -400, 400, 1).name('Left/Right Offset').onChange(applyWormPositions);
-  transformsGui.domElement.style.visibility = 'hidden';
 
   // Transparency panel (left)
   const transparencyGui = new GUI({ width: guiWidth });
@@ -257,17 +255,9 @@ function addWormPanels() {
       setUniform(worm, 'u_opacity', v);
     });
   }
-  transparencyGui.domElement.style.visibility = 'hidden';
 
-  const dataMesh = new HTMLMesh(dataGui.domElement);
-  placePanel(dataMesh, placement);
-  const transformsMesh = new HTMLMesh(transformsGui.domElement);
-  placePanel(transformsMesh, { ...placement, sideOffset });
-  const transparencyMesh = new HTMLMesh(transparencyGui.domElement);
-  placePanel(transparencyMesh, { ...placement, sideOffset: -sideOffset });
-
-  panelGroup.add(dataMesh);
-  panelGroup.add(transformsMesh);
-  panelGroup.add(transparencyMesh);
-  return panelGroup;
+  placePanel(panels.add(dataGui), placement);
+  placePanel(panels.add(transformsGui), { ...placement, sideOffset });
+  placePanel(panels.add(transparencyGui), { ...placement, sideOffset: -sideOffset });
+  panels.refresh();
 }

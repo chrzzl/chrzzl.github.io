@@ -5,14 +5,15 @@
 //   look-only - organs turn slowly and a little larger, no panels
 //   controls  - per-organ panels to scale, rotate, threshold and recolour
 // The mode is kept in the URL (?controls=1), so a shared link opens the same way.
+// In VR the panels float under each organ; on the desktop the selected organ's
+// panels are shown in the top left corner instead.
 import * as THREE from 'three';
 import { NRRDLoader } from 'three/addons/loaders/NRRDLoader.js';
-import { HTMLMesh } from 'three/addons/interactive/HTMLMesh.js';
 import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 
 import {
   VR_POSITION, createXRRenderer, resizeWithWindow, addControllers, createPanelGroup,
-  placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
+  createPanelDock, placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
   addDesktopControls, addDesktopHint, volumeStepLimit,
 } from '../shared/vrScene.js';
 import { createLoadingOverlay } from '../shared/loading.js';
@@ -72,7 +73,7 @@ export function startOrganViewer({ controls = false } = {}) {
   const cmtextures = loadColormaps([1, 2, 3, 4]);
   const loading = createLoadingOverlay(organs);
   let controlsOn = controls;
-  const organPanels = {};      // per organ: its control panels (HTMLMesh)
+  let selectedOrgan = START_ORGAN; // the one the desktop view turns to
   const modeDisplays = [];     // GUI controllers showing the mode, kept in sync
 
   const organParams = {};
@@ -103,8 +104,11 @@ export function startOrganViewer({ controls = false } = {}) {
   const renderer = createXRRenderer();
   const controllers = addControllers(scene, renderer);
 
-  const panelGroup = addOrganPanels();
-  const desktop = addDesktopControls(camera, renderer, { target: centers[START_ORGAN], panelGroup });
+  const panels = addOrganPanels();
+  const desktop = addDesktopControls(camera, renderer, {
+    target: centers[selectedOrgan],
+    resetTarget: () => centers[selectedOrgan],
+  });
   addOrganSelection();
   setControls(controlsOn);
   addCredits(renderer, CREDITS);
@@ -192,17 +196,11 @@ export function startOrganViewer({ controls = false } = {}) {
     }
   }
 
-  // Switch between look-only and controls. Hidden panels are taken out of the
-  // interactive group rather than made invisible: the raycaster does not skip
-  // invisible objects, so a hidden panel could still be clicked.
+  // Switch between look-only and controls.
   function setControls(on) {
     controlsOn = on;
-    for (const organ of organs) {
-      applyOrganTransform(organ);
-      for (const mesh of organPanels[organ]) {
-        if (on) panelGroup.add(mesh); else panelGroup.remove(mesh);
-      }
-    }
+    for (const organ of organs) applyOrganTransform(organ);
+    panels.refresh();
     for (const display of modeDisplays) display.sync();
 
     const url = new URL(window.location.href);
@@ -214,10 +212,12 @@ export function startOrganViewer({ controls = false } = {}) {
     if (volumeMaterials[organ]) volumeMaterials[organ].uniforms[name].value = value;
   }
 
-  // Below each organ: a small mode panel (always there), and with controls on,
-  // transforms on the right and visualization on the left.
+  // In VR, below each organ: a small mode panel (always there), and with
+  // controls on, transforms on the right and visualization on the left.
+  // On the desktop: the selected organ's transforms and visualization panels,
+  // with controls on (the mode is switched in the Organ Selection box there).
   function addOrganPanels() {
-    const panelGroup = createPanelGroup(scene, renderer, camera, controllers);
+    const panels = createPanelDock(renderer, createPanelGroup(scene, renderer, camera, controllers));
     const placement = { distance: 3.5, height: -0.5, scale: 6.0 };
     const sideOffset = 0.75;
     const guiWidth = 250;
@@ -233,19 +233,16 @@ export function startOrganViewer({ controls = false } = {}) {
       modeGui.title(organTitles[organ]);
       const modeSlider = modeGui.add(mode, 'controls', 0, 1, 1).name('Controls off <> on')
         .onChange((v) => setControls(v === 1));
-      modeGui.domElement.style.visibility = 'hidden';
       modeDisplays.push({ sync: () => { mode.controls = controlsOn ? 1 : 0; modeSlider.updateDisplay(); } });
 
-      const modeMesh = new HTMLMesh(modeGui.domElement);
+      const modeMesh = panels.add(modeGui, { desktop: () => false });
       placePanel(modeMesh, { ...placement, height: MODE_PANEL_HEIGHT, angle });
-      panelGroup.add(modeMesh);
 
       const transformsGui = new GUI({ width: guiWidth });
       transformsGui.title(`${organTitles[organ]} - Transforms`);
       transformsGui.add(params, 'scale', 1, 3, 0.1).name('Scale').onChange(() => applyOrganTransform(organ));
       transformsGui.add(params, 'rotLR', -180, 180, 1).name('Rotate Left/Right').onChange(() => applyOrganTransform(organ));
       transformsGui.add(params, 'rotUD', -180, 180, 1).name('Rotate Up/Down').onChange(() => applyOrganTransform(organ));
-      transformsGui.domElement.style.visibility = 'hidden';
 
       const dataGui = new GUI({ width: guiWidth });
       dataGui.title(`${organTitles[organ]} - Visualization`);
@@ -258,16 +255,17 @@ export function startOrganViewer({ controls = false } = {}) {
       dataGui.add(params, 'colormap', 1, 4, 1).name('Colormap').onChange((v) => {
         setUniform(organ, 'u_cmdata', cmtextures[v]);
       });
-      dataGui.domElement.style.visibility = 'hidden';
 
-      const transformsMesh = new HTMLMesh(transformsGui.domElement);
+      const shown = {
+        vr: () => controlsOn,
+        desktop: () => controlsOn && organ === selectedOrgan,
+      };
+      const transformsMesh = panels.add(transformsGui, shown);
       placePanel(transformsMesh, { ...placement, angle, sideOffset });
-      const dataMesh = new HTMLMesh(dataGui.domElement);
+      const dataMesh = panels.add(dataGui, shown);
       placePanel(dataMesh, { ...placement, angle, sideOffset: -sideOffset });
-
-      organPanels[organ] = [transformsMesh, dataMesh]; // added by setControls()
     }
-    return panelGroup;
+    return panels;
   }
 
   // Desktop-only box: turn the view to another organ, switch the controls.
@@ -282,9 +280,11 @@ export function startOrganViewer({ controls = false } = {}) {
       zIndex: '1000',
     });
 
-    const guiParams = { selectedOrgan: START_ORGAN };
+    const guiParams = { selectedOrgan };
     htmlGUI.add(guiParams, 'selectedOrgan', Object.keys(organTitles)).name('Organ Selection').onChange((organ) => {
+      selectedOrgan = organ;
       desktop.lookAtTarget(centers[organ]);
+      panels.refresh();
     });
 
     const mode = { controls: controlsOn };

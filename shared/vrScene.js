@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { InteractiveGroup } from 'three/addons/interactive/InteractiveGroup.js';
+import { HTMLMesh } from 'three/addons/interactive/HTMLMesh.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
@@ -72,6 +73,62 @@ export function createPanelGroup(scene, renderer, camera, controllers) {
   return group;
 }
 
+/**
+ * The viewers' GUI panels, shown two ways from the same lil-gui DOM, so both
+ * always agree: in VR as HTMLMesh panels in the scene (pointed at with the
+ * controllers), on the desktop as a plain 2D column in the top left corner
+ * (no orbiting needed to reach them).
+ *
+ * `add(gui, { vr, desktop })` takes a lil-gui and returns its HTMLMesh, to be
+ * placed with placePanel(); `vr()` / `desktop()` say whether the panel is shown
+ * right now in either mode. Call `refresh()` after anything they depend on
+ * changes.
+ *
+ * The dock sits at the window's corner on purpose: HTMLMesh turns a controller
+ * hit into mouse events at the element's offsetLeft/offsetTop, which only
+ * match its real position when its offset parent starts at (0, 0).
+ */
+export function createPanelDock(renderer, panelGroup) {
+  const dock = document.createElement('div');
+  dock.id = 'panel-dock';
+  document.body.appendChild(dock);
+
+  const entries = [];
+  let presenting = false;
+
+  function add(gui, { vr = () => true, desktop = () => true } = {}) {
+    gui.domElement.classList.remove('autoPlace');
+    dock.appendChild(gui.domElement);
+    const mesh = new HTMLMesh(gui.domElement);
+    entries.push({ mesh, element: gui.domElement, vr, desktop });
+    return mesh;
+  }
+
+  // Hidden meshes are taken out of the group rather than made invisible: the
+  // raycaster does not skip invisible objects, so they could still be clicked.
+  // In VR every element keeps its layout (HTMLMesh draws from it and maps
+  // clicks through it); the dock is merely invisible then.
+  function refresh() {
+    dock.style.visibility = presenting ? 'hidden' : '';
+    for (const { mesh, element, vr, desktop } of entries) {
+      if (presenting && vr()) panelGroup.add(mesh); else panelGroup.remove(mesh);
+      element.style.display = (presenting || desktop()) ? '' : 'none';
+    }
+  }
+
+  renderer.xr.addEventListener('sessionstart', () => {
+    presenting = true;
+    dock.scrollTop = 0; // keep offsets and positions in step
+    refresh();
+  });
+  renderer.xr.addEventListener('sessionend', () => {
+    presenting = false;
+    refresh();
+  });
+
+  return { add, refresh };
+}
+
 // Put a panel on a circle around the viewer's feet axis: `angle` around the
 // viewer (0 = straight ahead, -z), `distance` from the axis, at `height`,
 // facing `target`, then shifted sideways along its own x axis by `sideOffset`.
@@ -92,50 +149,47 @@ export function placePanel(mesh, { angle = 0, distance, height, sideOffset = 0, 
  * during a VR session (the headset drives the camera then) and reset to the
  * standing pose when the session ends.
  *
- * If `panelGroup` is given, orbiting pauses while the pointer is pressed on one
- * of its panels, so dragging a slider does not also turn the camera.
+ * "Reset view" (a button, or a double-click on the scene) returns to the
+ * standing pose, looking at `resetTarget()` (default: `target`).
  *
  * Call `controls.update()` once per frame (only needed for damping) and use
  * `lookAtTarget(point)` to turn the view towards something else.
  */
-export function addDesktopControls(camera, renderer, { target, panelGroup = null }) {
+export function addDesktopControls(camera, renderer, { target, resetTarget = () => target }) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.1;
 
   function lookAtTarget(point) {
+    // an undamped update uses up any orbit momentum left from a drag, which
+    // would otherwise carry on turning the view after the jump
+    controls.enableDamping = false;
+    controls.update();
     camera.position.copy(VR_POSITION);
     controls.target.copy(point);
     controls.update();
+    controls.enableDamping = true;
   }
   lookAtTarget(target);
 
-  if (panelGroup) {
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-    // capture phase: runs before OrbitControls' own pointerdown handler
-    renderer.domElement.addEventListener('pointerdown', (event) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.set(
-        ((event.clientX - rect.left) / rect.width) * 2 - 1,
-        -((event.clientY - rect.top) / rect.height) * 2 + 1
-      );
-      raycaster.setFromCamera(pointer, camera);
-      const onPanel = raycaster.intersectObjects(panelGroup.children, false).length > 0;
-      if (onPanel && !renderer.xr.isPresenting) controls.enabled = false;
-    }, { capture: true });
-    // on the canvas itself, capture phase: InteractiveGroup stops pointer
-    // events from bubbling past the canvas, so a window listener never fires
-    const release = () => {
-      if (!renderer.xr.isPresenting) controls.enabled = true;
-    };
-    renderer.domElement.addEventListener('pointerup', release, { capture: true });
-    renderer.domElement.addEventListener('pointercancel', release, { capture: true });
-  }
+  const resetView = () => lookAtTarget(resetTarget());
 
-  renderer.xr.addEventListener('sessionstart', () => { controls.enabled = false; });
+  const button = document.createElement('button');
+  button.id = 'reset-view';
+  button.textContent = 'Reset view';
+  button.addEventListener('click', resetView);
+  document.body.appendChild(button);
+  renderer.domElement.addEventListener('dblclick', () => {
+    if (!renderer.xr.isPresenting) resetView();
+  });
+
+  renderer.xr.addEventListener('sessionstart', () => {
+    controls.enabled = false;
+    button.style.display = 'none';
+  });
   renderer.xr.addEventListener('sessionend', () => {
     controls.enabled = true;
+    button.style.display = '';
     lookAtTarget(controls.target.clone());
   });
 
@@ -145,7 +199,7 @@ export function addDesktopControls(camera, renderer, { target, panelGroup = null
 // One line at the bottom of the page on how to look around without a
 // headset, prefixed with a notice if this browser cannot start VR at all.
 // Hidden during a VR session. Styled in base.css (#desktop-hint).
-export function addDesktopHint(renderer, text = 'Drag to orbit, scroll to zoom.') {
+export function addDesktopHint(renderer, text = 'Drag to orbit, scroll to zoom, double-click to reset.') {
   const hint = document.createElement('div');
   hint.id = 'desktop-hint';
   hint.textContent = text;
