@@ -86,7 +86,7 @@ export function startOrganViewer({ controls = false } = {}) {
       rotUD: 0,
       colormap: 1,
       useIsoSurface: 1,
-      lighting: 1,
+      lighting: 0.5,
     };
   }
 

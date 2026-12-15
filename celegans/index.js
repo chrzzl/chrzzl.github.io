@@ -89,7 +89,7 @@ const transformParams = {
   leftrightOffset: 0,
   cuttingThreshold: 0,
   showInstanceSeg: 0, // toggle FG-BG <> instances for the mask volumes
-  lighting: 1,        // 0 = classic, 1 = neutral with rim light and AO
+  lighting: 0.5,      // 0 = classic, 1 = neutral with rim light and AO
 };
 
 // ---------------------------------------------------------------------------

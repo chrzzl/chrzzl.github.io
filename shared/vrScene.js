@@ -66,10 +66,27 @@ export function startRenderLoop(renderer, scene, camera, { onFrame = () => false
   };
   renderer.xr.addEventListener('sessionend', wake);
 
+  // Dynamic resolution on the desktop: while the view moves (orbit, zoom,
+  // a slider being dragged, an animation), render at most one pixel per CSS
+  // pixel, so HiDPI screens stay responsive; once it is still, render at the
+  // full pixel ratio for a sharp picture.
+  const fullRatio = renderer.getPixelRatio();
+  const movingRatio = Math.min(fullRatio, 1);
+  let pointerDown = false;
+  window.addEventListener('pointerdown', () => { pointerDown = true; }, options);
+  window.addEventListener('pointerup', () => { pointerDown = false; }, options);
+  window.addEventListener('pointercancel', () => { pointerDown = false; }, options);
+
   wake();
   renderer.setAnimationLoop(() => {
-    if (onFrame()) wake();
-    if (renderer.xr.isPresenting || alwaysRender() || performance.now() < awakeUntil) {
+    const changed = onFrame();
+    if (changed) wake();
+    const animating = alwaysRender();
+    if (renderer.xr.isPresenting) {
+      renderer.render(scene, camera);
+    } else if (animating || performance.now() < awakeUntil) {
+      const ratio = (changed || pointerDown || animating) ? movingRatio : fullRatio;
+      if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
       renderer.render(scene, camera);
     }
   });

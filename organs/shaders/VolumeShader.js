@@ -18,7 +18,7 @@ const VolumeRenderShader1 = {
 		'u_clim': { value: new Vector2( 1, 1 ) },
 		'u_data': { value: null },
 		'u_cmdata': { value: null },
-		'u_lighting': { value: 1.0 }
+		'u_lighting': { value: 0.5 }
 	},
 
 	vertexShader: /* glsl */`
