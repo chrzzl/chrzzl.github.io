@@ -7,12 +7,8 @@ __pycache__/
 .venv/
 venv/
 
-# Node: ignore installed packages, but keep Transurfia's local `three` alias,
-# which only re-exports vendor/three for its self-checks in transurfia/tools/
+# Node
 node_modules/
-!transurfia/node_modules/
-transurfia/node_modules/*
-!transurfia/node_modules/three/
 
 # OS / editor clutter
 .DS_Store

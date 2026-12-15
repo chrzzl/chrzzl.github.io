@@ -72,99 +72,6 @@
     return typeof Element !== 'undefined' && 'requestPointerLock' in Element.prototype;
   }
 
-  // Is this a device that cannot be played on?
-  //
-  // Two attempts at this were wrong on real hardware, both times by trusting a
-  // pointer media query to describe the device:
-  //
-  //   `any-pointer: fine` must be false      -> broke every Android phone.
-  //      The query asks what the hardware CAN do, and a phone can take a
-  //      stylus, so it matched and the phone was sent to the desktop version.
-  //
-  //   `pointer: coarse` must be true         -> broke the Surface Pro.
-  //      Windows reports a coarse primary pointer on a Surface even with the
-  //      Type Cover attached, so a real computer with a real keyboard and
-  //      trackpad was sent to the demo.
-  //
-  // The lesson is that the pointer queries do not answer the question being
-  // asked. They describe input hardware, hedged by what might be plugged in or
-  // clipped on later, and every device in the awkward middle reports something
-  // defensible that happens to be useless here. What actually decides whether
-  // there is a keyboard and a mouse is the OPERATING SYSTEM: Android and iOS
-  // cannot be played on, Windows and macOS can.
-  //
-  // So the OS is decided first, from platform strings, and the pointer queries
-  // are consulted only afterwards, as a tie-breaker among desktop-class
-  // systems. `coarse && !anyFine` is a perfectly good test down there — it was
-  // only ever poisoned by the Android stylus case, which by then has been
-  // ruled out.
-  //
-  // Platform sniffing is unfashionable, and it is the right tool for exactly
-  // this: the question is which OS this is, and that is what platform strings
-  // are for. It is still a guess about the world, so there is also a visible
-  // way out in both directions — see forcedMode() and #demo-switch.
-
-  function isMobileOS() {
-    var nav = global.navigator || {};
-    var ua = nav.userAgent || '';
-    var uaData = nav.userAgentData;
-    var platform = (uaData && typeof uaData.platform === 'string' && uaData.platform) || '';
-
-    // Chromium's structured answer, where it exists (Chrome/Edge 90+, secure
-    // contexts). Preferred over the UA string because it survives the UA
-    // reduction that is steadily hollowing that string out.
-    if (platform === 'Android') return true;
-
-    if (/Android|iPhone|iPod/i.test(ua)) return true;
-    if (/iPad/i.test(ua)) return true;
-
-    // iPadOS 13 and later report themselves as a Mac, and no other signal
-    // catches them. A Mac with a touchscreen does not exist, so touch points on
-    // something claiming to be a Mac mean an iPad.
-    if ((/Mac/i.test(platform) || /Macintosh/i.test(ua)) && (nav.maxTouchPoints || 0) > 1) {
-      return true;
-    }
-
-    // Last: the mobile flag. It is a weaker signal than the platform — Chrome's
-    // "Desktop site" switch clears it on a phone whose hardware has not changed
-    // — so it only ever adds a yes, never a no.
-    if (uaData && uaData.mobile === true) return true;
-
-    return false;
-  }
-
-  function isTouchOnly() {
-    if (isMobileOS()) return true;
-
-    // A desktop-class OS. Almost always playable, with one real exception: a
-    // Windows or ChromeOS tablet with nothing attached to it. Both queries are
-    // required, and they are asking different things — is the pointer the user
-    // is EXPECTED to use a coarse one, and is there no fine pointer anywhere on
-    // the device at all. A Surface with its keyboard on answers yes then yes,
-    // and so stays interactive.
-    var touchPoints = (global.navigator && global.navigator.maxTouchPoints) || 0;
-    if (touchPoints === 0) return false;
-    if (!global.matchMedia) return false;
-
-    return (
-      global.matchMedia('(pointer: coarse)').matches &&
-      !global.matchMedia('(any-pointer: fine)').matches
-    );
-  }
-
-  // ?mode=demo and ?mode=interactive override the detection.
-  //
-  // Any inference from browser capabilities will be wrong for somebody — a
-  // phone with a Bluetooth mouse and keyboard can genuinely play, and some
-  // device will misreport itself in a way nobody here has seen. This is the
-  // escape hatch for both, and it is what makes a bug report answerable
-  // without a debug build.
-  function forcedMode() {
-    var search = (global.location && global.location.search) || '';
-    var match = /[?&]mode=(demo|interactive)/.exec(search);
-    return match ? match[1] : null;
-  }
-
   // Does a real WebGL2 context come back?
   //
   // three.js r163 dropped WebGL1 entirely and its renderer asks for 'webgl2'
@@ -188,22 +95,10 @@
   }
 
   function detect() {
-    var forced = forcedMode();
-    var detected = isTouchOnly();
-    var nav = global.navigator || {};
-    var uaData = nav.userAgentData;
-
     return {
       modules: supportsModules(),
       importMaps: supportsImportMaps(),
       pointerLock: supportsPointerLock(),
-      touchOnly: forced === null ? detected : forced === 'demo',
-      detectedTouchOnly: detected,
-      forcedMode: forced,
-      mobileOS: isMobileOS(),
-      // Recorded purely so that a report of "wrong mode on my device" can be
-      // answered from the console line below instead of from a second device.
-      platform: (uaData && uaData.platform) || '',
       webgl2: probeWebGL2(),
     };
   }
@@ -218,23 +113,13 @@
   // Modules, import maps, WebGL2 — facts that can be established by asking,
   // where a wrong answer means a blank screen either way.
   //
-  // It deliberately does NOT decide whether the DEVICE can be driven, and that
-  // restraint was bought the hard way. Three times a device that could play
-  // perfectly well was turned away by an input check: every Android phone by
-  // `any-pointer: fine`, then a Surface Pro with its keyboard attached by
-  // `pointer: coarse`, and then the same Surface again by the combination that
-  // was supposed to have fixed it. The pointer media queries describe input
-  // hardware hedged by whatever might be clipped on later, and they do not
-  // reliably answer "is there a keyboard here".
-  //
-  // So nothing is turned away for being the wrong shape of device any more.
-  // Everything that gets this far starts the interactive experience, and
-  // someone without a keyboard discovers that in the ordinary way — by finding
-  // that W does not move them. That is a far smaller failure than being shown
-  // an error screen on a machine that would have worked.
-  //
-  // `touchOnly` is still reported in env(), because the guided demo reads it
-  // when it is switched on. It is no longer a verdict.
+  // It deliberately does NOT decide whether the DEVICE can be driven. The
+  // pointer media queries describe input hardware hedged by whatever might be
+  // clipped on later, and they do not reliably answer "is there a keyboard
+  // here" (a Surface Pro with its keyboard attached still reports a coarse
+  // pointer, an Android phone a fine one). Turning away a machine that would
+  // have worked is worse than letting someone without a keyboard find out by
+  // pressing W, so every device that gets this far starts the experience.
 
   function evaluate(env) {
     if (env.modules === false || env.importMaps === false) {
@@ -370,18 +255,13 @@
     var env = detect();
     lastEnv = env;
 
-    // Logged on every load, at one line. This bug — an Android phone served
-    // the desktop version — cost a round trip to a real device to identify,
-    // because nothing anywhere said what the browser had actually reported.
+    // Logged on every load, at one line, so a report of "it does not start"
+    // can be answered from the console.
     console.info(
-      '[transurfia] ' +
-        (env.touchOnly ? 'guided demo' : 'interactive') +
-        (env.forcedMode ? ' (forced by ?mode=' + env.forcedMode + ')' : '') +
-        ' | touch=' + env.detectedTouchOnly +
-        ' mobileOS=' + env.mobileOS +
-        ' platform=' + (env.platform || '?') +
-        ' webgl2=' + env.webgl2 +
-        ' | override with ?mode=demo or ?mode=interactive'
+      '[transurfia] preflight: modules=' + env.modules +
+        ' importMaps=' + env.importMaps +
+        ' pointerLock=' + env.pointerLock +
+        ' webgl2=' + env.webgl2
     );
 
     var report = evaluate(env);
@@ -403,10 +283,7 @@
       return passed && !reported;
     },
 
-    // What the checks found. app.js reads `touchOnly` from here to choose
-    // between the interactive experience and the guided demo, rather than
-    // asking the same media queries a second time in a second file and risking
-    // the two disagreeing about what a phone is.
+    // What the checks found, for the console and the self-check.
     env: function () {
       return lastEnv;
     },

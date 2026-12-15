@@ -7,9 +7,7 @@ import { preflightPassed, reportReady, reportFailure } from './errors.js';
 //
 // Walk around an L-shaped translation surface rendered entirely by per-pixel
 // GPU ray tracing. Every knob is in config.js; all the wiring is in app.js.
-//
-// For the frame counter, ray-traversal statistics and the debug visualisations,
-// open /debug.html instead.
+// Add ?debug to the URL for the live frame rate and render resolution.
 
 // preflight.js has already decided whether this browser can run the thing, and
 // has written its reason into the welcome overlay if not. Starting anyway would
@@ -61,15 +59,6 @@ app.start(() => {
     );
   }
 
-  // On a phone the HUD has no keys to advertise, so it narrates instead: the
-  // current leg's label from DEMO.route. That one line is what makes this a
-  // guided showcase rather than a screensaver — the visitor is told what the
-  // thing they are watching is supposed to be surprising about.
-  if (app.demoMode) {
-    const tour = app.autoPlayer.state();
-    return tour.label ? `<span class="hint">${tour.label}</span>` : '';
-  }
-
   // Standing at a singularity, WASD is switched off and the mouse orbits the
   // column instead. That is worth one line of its own: without it the controls
   // simply appear to have stopped working, and W — the way out — is the one
@@ -85,6 +74,6 @@ app.start(() => {
   return (
     `<span class="set">${label(app.textureSet())}</span>\n` +
     `<span class="hint">[T] change ground style</span>\n` +
-    `<span class="hint">[C] show colums: ${onOff(app.toggles.singularities)}</span>`
+    `<span class="hint">[C] show columns: ${onOff(app.toggles.singularities)}</span>`
   );
 });

@@ -1,5 +1,5 @@
-/* Shared chrome for index.html and debug.html. The world itself is drawn
-   entirely by the fragment shader; everything here is overlay. */
+/* Page chrome. The world itself is drawn entirely by the fragment shader;
+   everything here is overlay. */
 
 html,
 body {
@@ -39,10 +39,8 @@ body,
 }
 
 /* Selection suppressed only where a selection would be a misfire: dragging
-   across the world, or long-pressing the note that is only there to be tapped
-   away. #blocker is left selectable on purpose — see above. */
-canvas,
-#demo-note {
+   across the world. #blocker is left selectable on purpose — see above. */
+canvas {
   -webkit-user-select: none;
   user-select: none;
 }
@@ -116,68 +114,6 @@ canvas {
 
 #blocker a {
   color: #9cf;
-}
-
-/* The touch-device note: "this is a demo, the real thing is on desktop".
-
-   A banner at the top rather than a full-screen scrim like #blocker, because
-   it is not a gate — the demo is already running behind it and the first
-   seconds are the part worth seeing. It fades on its own after
-   DEMO.noteSeconds, or on a tap. */
-#demo-note {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 2;
-  padding: 14px 18px calc(14px + env(safe-area-inset-top, 0px));
-  background: linear-gradient(rgba(6, 9, 14, 0.92), rgba(6, 9, 14, 0));
-  color: #eee;
-  font: 14px/1.45 system-ui, sans-serif;
-  text-align: center;
-  cursor: pointer;
-  transition: opacity 1s ease;
-}
-
-#demo-note strong {
-  display: block;
-  font-weight: 600;
-}
-
-#demo-note span {
-  opacity: 0.7;
-  font-size: 13px;
-}
-
-#demo-note.faded {
-  opacity: 0;
-}
-
-#demo-note.hidden {
-  display: none;
-}
-
-/* The escape hatch out of the demo. Quiet and permanent: it must still be
-   there for a visitor who arrives five minutes in, which is why it is a
-   separate element from the note that fades. */
-#demo-switch {
-  position: absolute;
-  z-index: 2;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 8px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 999px;
-  background: rgba(6, 9, 14, 0.6);
-  color: #cfe6ff;
-  font: 13px/1 system-ui, sans-serif;
-  text-decoration: none;
-  opacity: 0.75;
-}
-
-#demo-switch.hidden {
-  display: none;
 }
 
 /* The preflight's error state, written in by preflight.js when the browser

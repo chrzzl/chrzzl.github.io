@@ -448,10 +448,6 @@ console.log('\nadaptive quality');
     RENDER.maxPixelRatio >= 2,
     `maxPixelRatio is ${RENDER.maxPixelRatio}`
   );
-  check(
-    'the demo ceiling is lower than the desktop one',
-    RENDER.mobileMaxPixelRatio < RENDER.maxPixelRatio
-  );
 }
 
 console.log(failures === 0 ? '\nall checks passed\n' : `\n${failures} check(s) FAILED\n`);
