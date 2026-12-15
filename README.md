@@ -40,15 +40,16 @@ grid, `C` to hide the columns.
 
 Five human organs — kidney, heart, tongue, brain and eye — as real volumetric
 scan data, ray-marched in VR. Rendering is per-pixel through the volume rather
-than from a mesh, so you are seeing the measured density itself, shaded either
-as maximum intensity projection or as an isosurface at a per-organ threshold.
+than from a mesh, so you are seeing the measured density itself, shaded as maximum
+intensity projection, as an isosurface at a per-organ threshold, or as a
+semi-transparent glowing volume.
 
 By default each organ hangs in front of you and turns slowly on its own, with no
 controls in the way. Switch the controls on (in the panel, or open
 [`organs/?controls=1`](https://chrzzl.github.io/organs/?controls=1)) and your VR
 controllers cast pointers at panels beside the specimen: scale and rotate it,
-slide the isosurface threshold to peel through the tissue, flip between MIP and
-isosurface, and change the colormap. Useful for getting a feel for how much of
+slide the threshold to peel through the tissue, switch between MIP, isosurface
+and volume rendering, and change the lighting and colormap. Useful for getting a feel for how much of
 what you see in a volume rendering is the data and how much is the transfer
 function.
 

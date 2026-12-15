@@ -85,7 +85,8 @@ export function startOrganViewer({ controls = false } = {}) {
       rotLR: 0,
       rotUD: 0,
       colormap: 1,
-      useIsoSurface: 1,
+      renderStyle: 1,   // 0 MIP, 1 isosurface, 2 volume
+      density: 0.25,
       lighting: 0.5,
     };
   }
@@ -146,7 +147,8 @@ export function startOrganViewer({ controls = false } = {}) {
       uniforms['u_data'].value = texture;
       uniforms['u_size'].value.set(sx, sy, sz);
       uniforms['u_clim'].value.set(0, 1);
-      uniforms['u_renderstyle'].value = organParams[organ].useIsoSurface;
+      uniforms['u_renderstyle'].value = organParams[organ].renderStyle;
+      uniforms['u_density'].value = organParams[organ].density;
       uniforms['u_renderthreshold'].value = organParams[organ].threshold;
       uniforms['u_cmdata'].value = cmtextures[organParams[organ].colormap];
       uniforms['u_lighting'].value = organParams[organ].lighting;
@@ -247,11 +249,14 @@ export function startOrganViewer({ controls = false } = {}) {
 
       const dataGui = new GUI({ width: guiWidth });
       dataGui.title(`${organTitles[organ]} - Visualization`);
-      dataGui.add(params, 'useIsoSurface', 0, 1, 1).name('MIP <> Isosurface').onChange((v) => {
-        setUniform(organ, 'u_renderstyle', v ? 1 : 0);
+      dataGui.add(params, 'renderStyle', 0, 2, 1).name('MIP | Iso | Volume').onChange((v) => {
+        setUniform(organ, 'u_renderstyle', v);
       });
-      dataGui.add(params, 'threshold', 0, 1, 0.01).name('Isosurf. Threshold').onChange((v) => {
+      dataGui.add(params, 'threshold', 0, 1, 0.01).name('Threshold').onChange((v) => {
         setUniform(organ, 'u_renderthreshold', v);
+      });
+      dataGui.add(params, 'density', 0.02, 0.5, 0.01).name('Volume Opacity').onChange((v) => {
+        setUniform(organ, 'u_density', v);
       });
       dataGui.add(params, 'lighting', 0, 1, 0.05).name('Lighting old <> new').onChange((v) => {
         setUniform(organ, 'u_lighting', v);

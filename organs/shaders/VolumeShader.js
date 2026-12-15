@@ -18,7 +18,8 @@ const VolumeRenderShader1 = {
 		'u_clim': { value: new Vector2( 1, 1 ) },
 		'u_data': { value: null },
 		'u_cmdata': { value: null },
-		'u_lighting': { value: 0.5 }
+		'u_lighting': { value: 0.5 },
+		'u_density': { value: 0.25 }
 	},
 
 	vertexShader: /* glsl */`
@@ -68,6 +69,7 @@ const VolumeRenderShader1 = {
 
 				uniform sampler3D u_data;
 				uniform sampler2D u_cmdata;
+				uniform float u_density;	// volume mode: opacity per sample of the densest values
 				uniform float u_lighting;	// 0 = classic tinted Phong, 1 = neutral with rim light and AO
 
 				varying vec3 v_position;
@@ -95,6 +97,7 @@ const VolumeRenderShader1 = {
 
 				void cast_mip(vec3 start_loc, vec3 step, int nsteps, vec3 view_ray);
 				void cast_iso(vec3 start_loc, vec3 step, int nsteps, vec3 view_ray);
+				void cast_volume(vec3 start_loc, vec3 step, int nsteps);
 
 				float sample1(vec3 texcoords);
 				vec4 apply_colormap(float val);
@@ -152,6 +155,8 @@ const VolumeRenderShader1 = {
 								cast_mip(start_loc, step, nsteps, view_ray);
 						else if (u_renderstyle == 1)
 								cast_iso(start_loc, step, nsteps, view_ray);
+						else
+								cast_volume(start_loc, step, nsteps);
 
 						if (gl_FragColor.a < 0.01)
 								discard;
@@ -217,6 +222,32 @@ const VolumeRenderShader1 = {
 						gl_FragColor = apply_colormap(max_val);
 						float range = u_clim[1] - u_clim[0];
 						gl_FragColor.a = smoothstep(u_clim[0] + 0.02 * range, u_clim[0] + 0.2 * range, max_val);
+				}
+
+
+				// Volume rendering: every sample adds colour (colormap) and opacity
+				// (zero below the threshold, rising above it), blended front to back.
+				// No lighting, and the ray stops once the pixel is nearly opaque, so
+				// this costs at most what MIP does.
+				void cast_volume(vec3 start_loc, vec3 step, int nsteps) {
+						vec4 acc = vec4(0.0);	// colour premultiplied by alpha
+						vec3 loc = start_loc;
+						float range = u_clim[1] - u_clim[0];
+						float lo = u_renderthreshold - 0.05 * range;
+						float hi = u_renderthreshold + 0.25 * range;
+						for (int iter=0; iter<MAX_STEPS; iter++) {
+								if (iter >= nsteps || acc.a > 0.95)
+										break;
+								float val = sample1(loc);
+								float a = smoothstep(lo, hi, val) * u_density;
+								if (a > 0.0) {
+										acc.rgb += (1.0 - acc.a) * a * apply_colormap(val).rgb;
+										acc.a += (1.0 - acc.a) * a;
+								}
+								loc += step;
+						}
+						// three blends straight (not premultiplied) colour
+						gl_FragColor = vec4(acc.rgb / max(acc.a, 1e-4), acc.a);
 				}
 
 
