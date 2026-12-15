@@ -17,6 +17,10 @@
 			}
 		</script>
 
-		<script type="module" src="index.js"> </script>
+		<script type="module">
+			import { startOrganViewer } from './organViewer.js';
+			// Look-only: organs turn slowly, no panels
+			startOrganViewer({ interactive: false, rotationSpeed: 0.002, initialScale: 1.5 });
+		</script>
 	</body>
 </html>

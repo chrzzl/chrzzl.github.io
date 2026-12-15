@@ -17,6 +17,10 @@
 			}
 		</script>
 
-		<script type="module" src="index_controllers.js"> </script>
+		<script type="module">
+			import { startOrganViewer } from './organViewer.js';
+			// Interactive: VR panels per organ
+			startOrganViewer({ interactive: true });
+		</script>
 	</body>
 </html>
