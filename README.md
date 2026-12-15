@@ -4,10 +4,10 @@ A small collection of browser experiments in real-time 3D — a walkable transla
 runs client-side on [three.js](https://threejs.org/); there is nothing to
 install.
 
-**Live at [chrzzl.github.io](https://chrzzl.github.io/)** each card on the
+**Live at [chrzzl.github.io](https://chrzzl.github.io/)**: each card on the
 landing page opens one of the projects below. The VR ones need a headset and a
-WebXR-capable browser; they will still open flat on a desktop, but the point of
-them is being inside them.
+WebXR-capable browser to be inside them; on a desktop they open flat, and you
+can drag to orbit and scroll to zoom.
 
 ---
 
@@ -27,10 +27,11 @@ quad** — a fragment shader builds a camera ray per pixel and walks it through 
 surface analytically, applying each crossed edge's translation and carrying on.
 
 The strange part is the corners. All eight corners of the L are the *same* point
-of the surface, and there is 6π of angle packed into it instead of 2π. Walk into
-one of the grey columns and you are put in orbit around it: going round once
-takes three full turns of the mouse, not one. `WASD` to move, `T` to cycle the
-floor style, `G` for the tile grid, `C` to hide the columns.
+of the surface, and there is 6π of angle packed into it instead of 2π; the grey
+columns mark it. (An orbit mode that sweeps you around a column, three full
+mouse turns per lap, is in the code but switched off: `SINGULARITIES.capture`.)
+`WASD` to move, `Shift` to run, `T` to cycle the floor style, `G` for the tile
+grid, `C` to hide the columns.
 
 ## VR Organ Viewer
 
@@ -43,6 +44,8 @@ on its own; this is the look-only version, with no controls in the way. Renderin
 per-pixel through the volume rather than from a mesh, so you are seeing the
 measured density itself, shaded either as maximum intensity projection or as an
 isosurface at a per-organ threshold.
+
+Data by K. Kräker (Müller/Dechend Lab).
 
 ## Interactive VR Organ Viewer
 
@@ -72,6 +75,10 @@ another, their spacing can be closed up or pulled apart, and the masks toggle
 between plain foreground/background and per-instance colouring to check whether
 individual worms were split or merged.
 
+Data: Y. Li and X. Liu (2023), *Image stacks for full-body transcription factor
+expression atlas with completely resolved cell identities in C. elegans*,
+Zenodo, [doi:10.5281/zenodo.7628038](https://doi.org/10.5281/zenodo.7628038).
+
 ## Cubes in VR
 
 [`projects/vr_cubes/`](projects/vr_cubes/) ·
@@ -81,6 +88,56 @@ The smallest useful WebXR scene: 26 coloured cubes on a 3×3×3 lattice around
 where you are standing, rotating. It is the starting point the others grew out
 of, and a quick way to check that a headset, browser and stereo rendering are
 all actually working before loading anything heavy.
+
+## Earth
+
+[`projects/earth/`](projects/earth/) ·
+[open](https://chrzzl.github.io/projects/earth/)
+
+A spinning Earth with clouds, city lights and a glowing atmosphere, in a
+swarm of tiny Earths. Not VR: drag to orbit. Built along a three.js tutorial,
+see [its README](projects/earth/README.md) for credits.
+
+---
+
+## Repository layout
+
+```
+index.html          landing page
+images/             favicon and the link-preview image
+transurfia/         Transurfia (self-contained; see its README)
+projects/
+  shared/           code, styles and colormaps shared by the VR viewers
+  vr_organ/         organ viewer (both pages share organViewer.js)
+  vr_worms/         C. elegans viewer
+  vr_cubes/         cubes
+  earth/            Earth
+data/               the volumes the viewers load (.nrrd)
+vendor/three/       the subset of three.js the pages use (r173dev)
+tools/              scripts for preparing data and thumbnails (Python)
+```
+
+There is no build step: the pages are plain ES modules, and each one's import
+map points `three` and `three/addons/` at `vendor/three/`.
+
+Not in git: `raw/` (ignored) holds source data and originals that are worth
+keeping but not serving: other resolutions of the volumes, full-size
+thumbnails, unused textures and retired experiments. Moved files keep their
+relative path, so any of them can be moved back into the site.
+
+## Running locally
+
+Any static file server from the repository root works, e.g.
+
+```sh
+python -m http.server 8000
+```
+
+then open <http://localhost:8000/>. (Opening the HTML files directly from disk
+does not work: browsers do not load ES modules or volume data over `file://`.)
+WebXR needs a secure context: `localhost` counts as one, but a headset opening
+the page from your machine over the network does not, so test on a headset via
+the live site or an HTTPS server.
 
 ---
 
