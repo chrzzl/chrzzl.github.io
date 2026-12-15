@@ -8,6 +8,7 @@ import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 import {
   VR_POSITION, createXRRenderer, resizeWithWindow, addControllers, createPanelGroup,
   createPanelDock, placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
+  GRADIENT_COLORMAPS, addColormapSlider,
   addDesktopControls, addDesktopHint, volumeStepLimit,
 } from '../shared/vrScene.js';
 import { createLoadingOverlay } from '../shared/loading.js';
@@ -96,7 +97,7 @@ const scene = new THREE.Scene();
 const center = new THREE.Vector3(0, VR_POSITION.y, -DISTANCE);
 const rotatingGroups = {};   // per volume: user transforms
 const volumeMaterials = {};  // per volume, once loaded
-const cmtextures = loadColormaps([1, 2, 3, 4, 5]);
+const cmtextures = loadColormaps([...GRADIENT_COLORMAPS, 5]);
 const loading = createLoadingOverlay(volumes);
 
 const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.1, 5000);
@@ -230,6 +231,10 @@ function addWormPanels() {
     setUniform('raw', 'u_renderthreshold', v);
   });
   dataGui.add(transformParams, 'interwormDistance', 0, 1, 0.01).name('Interworm Distance').onChange(applyWormPositions);
+  addColormapSlider(dataGui, 'Raw Colormap', wormParams['raw'].colormap, (id) => {
+    wormParams['raw'].colormap = id;
+    setUniform('raw', 'u_cmdata', cmtextures[id]);
+  });
   dataGui.add(transformParams, 'showInstanceSeg', 0, 1, 1).name('FG-BG <> Instances').onChange((v) => {
     setUniform('gt_mask', 'u_renderstyle', v ? 2 : 1);
     setUniform('gt_mask', 'u_cmdata', v ? cmtextures[5] : cmtextures[1]);

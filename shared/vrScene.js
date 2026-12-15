@@ -278,20 +278,58 @@ export function volumeStepLimit(sx, sy, sz) {
 // Colormaps
 // ---------------------------------------------------------------------------
 
-// Numbered as the viewers' "Colormap" sliders count them.
-const COLORMAP_FILES = {
-  1: 'cm_turbo.png',
-  2: 'cm_inferno.png',
-  3: 'cm_plasma.png',
-  4: 'cm_viridis.png',
-  5: 'cm_random_hue.png', // random hue per value, for instance labels
+// Colormap ids -> textures/cm_<name>.png. Ids 6+ are made by
+// tools/generate_colormaps.py.
+const COLORMAP_NAMES = {
+  1: 'turbo',
+  2: 'inferno',
+  3: 'plasma',
+  4: 'viridis',
+  5: 'random_hue', // random hue per value, for instance labels
+  6: 'magma',
+  7: 'cividis',
+  8: 'twilight',
+  9: 'cubehelix',
+  10: 'gnuplot2',
+  11: 'cmrmap',
+  12: 'cool',
+  13: 'hot',
+  14: 'ocean',
+  15: 'earth',
+  16: 'spectral',
+  17: 'neon',
+  18: 'synthwave',
+  19: 'glacier',
+  20: 'toxic',
+  21: 'lava',
 };
+
+// Every colormap that is a smooth gradient, in slider order (all but random_hue).
+export const GRADIENT_COLORMAPS = Object.keys(COLORMAP_NAMES).map(Number).filter((id) => id !== 5);
 
 export function loadColormaps(ids) {
   const loader = new THREE.TextureLoader();
   const maps = {};
   for (const id of ids) {
-    maps[id] = loader.load(new URL(`./textures/${COLORMAP_FILES[id]}`, import.meta.url).href);
+    maps[id] = loader.load(new URL(`./textures/cm_${COLORMAP_NAMES[id]}.png`, import.meta.url).href);
   }
   return maps;
+}
+
+// A slider through GRADIENT_COLORMAPS with the current map's name under it.
+// A slider rather than a dropdown, because dropdowns do not open on the VR
+// panels. `onChange(id)` gets the chosen colormap's id.
+export function addColormapSlider(gui, label, initialId, onChange) {
+  const state = {
+    index: GRADIENT_COLORMAPS.indexOf(initialId),
+    name: COLORMAP_NAMES[initialId],
+  };
+  let nameField = null;
+  gui.add(state, 'index', 0, GRADIENT_COLORMAPS.length - 1, 1).name(label).onChange((index) => {
+    const id = GRADIENT_COLORMAPS[index];
+    state.name = COLORMAP_NAMES[id];
+    nameField.updateDisplay();
+    onChange(id);
+  });
+  nameField = gui.add(state, 'name').name('').disable();
 }

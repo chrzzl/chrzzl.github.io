@@ -14,6 +14,7 @@ import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
 import {
   VR_POSITION, createXRRenderer, resizeWithWindow, addControllers, createPanelGroup,
   createPanelDock, placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
+  GRADIENT_COLORMAPS, addColormapSlider,
   addDesktopControls, addDesktopHint, volumeStepLimit,
 } from '../shared/vrScene.js';
 import { createLoadingOverlay } from '../shared/loading.js';
@@ -70,7 +71,7 @@ export function startOrganViewer({ controls = false } = {}) {
   const centers = organCenters(DISTANCE);
   const rotatingGroups = {};   // per organ: user transforms (scale, rotation)
   const volumeMaterials = {};  // per organ, once loaded
-  const cmtextures = loadColormaps([1, 2, 3, 4]);
+  const cmtextures = loadColormaps(GRADIENT_COLORMAPS);
   const loading = createLoadingOverlay(organs);
   let controlsOn = controls;
   let selectedOrgan = START_ORGAN; // the one the desktop view turns to
@@ -252,8 +253,9 @@ export function startOrganViewer({ controls = false } = {}) {
       dataGui.add(params, 'threshold', 0, 1, 0.01).name('Isosurf. Threshold').onChange((v) => {
         setUniform(organ, 'u_renderthreshold', v);
       });
-      dataGui.add(params, 'colormap', 1, 4, 1).name('Colormap').onChange((v) => {
-        setUniform(organ, 'u_cmdata', cmtextures[v]);
+      addColormapSlider(dataGui, 'Colormap', params.colormap, (id) => {
+        params.colormap = id;
+        setUniform(organ, 'u_cmdata', cmtextures[id]);
       });
 
       const shown = {
