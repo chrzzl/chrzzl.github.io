@@ -84,6 +84,7 @@ export function startOrganViewer({ controls = false } = {}) {
       scale: 1,
       rotLR: 0,
       rotUD: 0,
+      cut: 0,
       colormap: 1,
       renderStyle: 1,   // 0 MIP, 1 isosurface, 2 volume
       density: 0.25,
@@ -122,10 +123,11 @@ export function startOrganViewer({ controls = false } = {}) {
   // panel's DOM changes.
   startRenderLoop(renderer, scene, camera, {
     onFrame: () => {
+      const fading = fadeIn();
       if (!controlsOn) {
         for (const organ of organs) rotatingGroups[organ].rotation.y += ROTATION_SPEED;
       }
-      return !renderer.xr.isPresenting && desktop.controls.update();
+      return (!renderer.xr.isPresenting && desktop.controls.update()) || fading;
     },
     alwaysRender: () => !controlsOn, // the organs turn
   });
@@ -181,6 +183,7 @@ export function startOrganViewer({ controls = false } = {}) {
       yawGroup.lookAt(VR_POSITION);
       placingGroup.rotation.copy(rotations[organ]);
       applyOrganTransform(organ);
+      volumeMaterials[organ].uniforms['u_fade'].value = 0; // faded in by fadeIn()
       loading.done(organ);
     }, onProgress, onError);
   }
@@ -209,6 +212,19 @@ export function startOrganViewer({ controls = false } = {}) {
     const url = new URL(window.location.href);
     if (on) url.searchParams.set('controls', '1'); else url.searchParams.delete('controls');
     window.history.replaceState(null, '', url);
+  }
+
+  // Raise each loaded organ's opacity towards 1 (~0.6 s); true while any fades.
+  function fadeIn() {
+    let fading = false;
+    for (const organ of organs) {
+      const fade = volumeMaterials[organ] && volumeMaterials[organ].uniforms['u_fade'];
+      if (fade && fade.value < 1) {
+        fade.value = Math.min(1, fade.value + 0.03);
+        fading = true;
+      }
+    }
+    return fading;
   }
 
   function setUniform(organ, name, value) {
@@ -246,6 +262,7 @@ export function startOrganViewer({ controls = false } = {}) {
       transformsGui.add(params, 'scale', 1, 3, 0.1).name('Scale').onChange(() => applyOrganTransform(organ));
       transformsGui.add(params, 'rotLR', -180, 180, 1).name('Rotate Left/Right').onChange(() => applyOrganTransform(organ));
       transformsGui.add(params, 'rotUD', -180, 180, 1).name('Rotate Up/Down').onChange(() => applyOrganTransform(organ));
+      transformsGui.add(params, 'cut', 0, 1, 0.01).name('Cut away').onChange((v) => setUniform(organ, 'u_cut', v));
 
       const dataGui = new GUI({ width: guiWidth });
       dataGui.title(`${organTitles[organ]} - Visualization`);

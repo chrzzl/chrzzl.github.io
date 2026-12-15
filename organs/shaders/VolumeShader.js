@@ -19,7 +19,9 @@ const VolumeRenderShader1 = {
 		'u_data': { value: null },
 		'u_cmdata': { value: null },
 		'u_lighting': { value: 0.5 },
-		'u_density': { value: 0.25 }
+		'u_density': { value: 0.25 },
+		'u_cut': { value: 0.0 },
+		'u_fade': { value: 1.0 }
 	},
 
 	vertexShader: /* glsl */`
@@ -70,6 +72,8 @@ const VolumeRenderShader1 = {
 				uniform sampler3D u_data;
 				uniform sampler2D u_cmdata;
 				uniform float u_density;	// volume mode: opacity per sample of the densest values
+				uniform float u_cut;		// 0 = whole volume; towards 1, slices away the side facing the viewer
+				uniform float u_fade;		// overall opacity, for fading in after loading
 				uniform float u_lighting;	// 0 = classic tinted Phong, 1 = neutral with rim light and AO
 
 				varying vec3 v_position;
@@ -141,6 +145,23 @@ const VolumeRenderShader1 = {
 						// fine, even noise.
 						start_loc += step * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 
+						// Cutting: a plane facing the viewer through the volume, moved from
+						// in front of it (u_cut 0) to behind it (1). Rays just start at the
+						// plane, which skips samples rather than adding work.
+						if (u_cut > 0.0) {
+								vec3 center = 0.5 * u_size;
+								vec3 n = normalize(center - v_cam_origin.xyz);	// away from the viewer
+								float plane = mix(-0.5, 0.5, u_cut) * length(u_size);
+								float along = dot(step * u_size, n);		// plane distance gained per step
+								float skip = ceil((plane - dot(start_loc * u_size - center, n)) / along);
+								if (skip > 0.0) {
+										if (skip >= float(nsteps))
+												discard;
+										start_loc += step * skip;
+										nsteps -= int(skip);
+								}
+						}
+
 						// For testing: show the number of steps. This helps to establish
 						// whether the rays are correctly oriented
 						// gl_FragColor = vec4(0.0, float(nsteps) / 1.0 / u_size.x, 1.0, 1.0);
@@ -158,6 +179,7 @@ const VolumeRenderShader1 = {
 						else
 								cast_volume(start_loc, step, nsteps);
 
+						gl_FragColor.a *= u_fade;
 						if (gl_FragColor.a < 0.01)
 								discard;
 				}
