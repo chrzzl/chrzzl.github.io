@@ -91,7 +91,9 @@ const WormShader = {
 				const int REFINEMENT_STEPS = 4;
 				const int BISECTION_STEPS = 5;
 				const int AO_SAMPLES = 4;
-				const float relative_step_size = 1.0;
+				// Ray step in voxels. 2 rather than 1: half the samples; the per-pixel
+				// jitter keeps it free of banding.
+				const float relative_step_size = 2.0;
 				const vec4 ambient_color = vec4(0.2, 0.4, 0.2, 1.0);
 				const vec4 diffuse_color = vec4(0.8, 0.2, 0.2, 1.0);
 				const vec4 specular_color = vec4(1.0, 1.0, 1.0, 1.0);
@@ -208,7 +210,10 @@ const WormShader = {
 						vec3 dstep = 1.5 / u_size;	// step to sample derivative
 						vec3 loc = start_loc;
 
-						float low_threshold = u_renderthreshold - 0.02 * (u_clim[1] - u_clim[0]);
+						// Values above this start the fine search for the surface. Never at or
+						// below 0: the masks use threshold 0, and empty space (0) must not
+						// trigger the search at every step.
+						float low_threshold = max(u_renderthreshold - 0.02 * (u_clim[1] - u_clim[0]), 1e-6);
 						vec3 plane_point = vec3(1.0 - u_cuttingthreshold, 1.0, 1.0);  // Point on the cutting plane
 						vec3 plane_normal = normalize(vec3(-1.0, 0.0, 0.0));  // Normal vector of the cutting plane (should be normalized)
 

@@ -85,7 +85,9 @@ const VolumeRenderShader1 = {
 				const int REFINEMENT_STEPS = 4;
 				const int BISECTION_STEPS = 5;
 				const int AO_SAMPLES = 4;
-				const float relative_step_size = 1.0;
+				// Ray step in voxels. 2 rather than 1: half the samples, ~1.5x the frame
+				// rate, and the per-pixel jitter keeps it free of banding.
+				const float relative_step_size = 2.0;
 				const vec4 ambient_color = vec4(0.2, 0.4, 0.2, 1.0);
 				const vec4 diffuse_color = vec4(0.8, 0.2, 0.2, 1.0);
 				const vec4 specular_color = vec4(1.0, 1.0, 1.0, 1.0);
