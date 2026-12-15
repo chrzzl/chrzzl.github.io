@@ -4,7 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>I'm a tabby tab!</title>
+  <meta name="description" content="Real-time 3D experiments that run in the browser: a walkable translation surface, VR viewers for volumetric scans of human organs and C. elegans, and a few smaller scenes." />
   <link rel="icon" href="images/loeffi_32.png" type="image/png" />
+
+  <!-- Link previews (Open Graph / Twitter) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://chrzzl.github.io/" />
+  <meta property="og:title" content="chrzzl's portals to mindbending worlds" />
+  <meta property="og:description" content="Real-time 3D experiments that run in the browser: a walkable translation surface, VR viewers for volumetric scans of human organs and C. elegans, and a few smaller scenes." />
+  <meta property="og:image" content="https://chrzzl.github.io/images/og-preview.jpg" />
+  <meta property="og:image:width" content="800" />
+  <meta property="og:image:height" content="419" />
+  <meta property="og:image:alt" content="Transurfia: an endless field of red, green and blue floor tiles with grey columns, receding to the horizon." />
+  <meta name="twitter:card" content="summary_large_image" />
+
   <style>
     body {
       margin: 0;
@@ -51,8 +64,16 @@
 
     .card-title {
       display: block;
-      padding: 1rem;
+      padding: 1rem 1rem 0.4rem;
       font-weight: bold;
+    }
+
+    .card-text {
+      display: block;
+      padding: 0 1rem 1rem;
+      color: #aaa;
+      font-size: 0.9rem;
+      line-height: 1.4;
     }
 
     .card:hover .card-title,
@@ -68,28 +89,34 @@
 
   <div class="grid">
     <a class="card" href="transurfia/">
-      <img src="transurfia/thumbnail.webp" alt="" />
+      <img src="transurfia/thumbnail.webp" alt="" loading="lazy" decoding="async" />
       <span class="card-title">Transurfia: Walking on a translation surface</span>
+      <span class="card-text">A flat world made of three square tiles glued edge to edge. No walls, no edges, and one very strange corner.</span>
     </a>
     <a class="card" href="projects/vr_organ/index.html">
-      <img src="projects/vr_organ/thumbnail.webp" alt="" />
+      <img src="projects/vr_organ/thumbnail.webp" alt="" loading="lazy" decoding="async" />
       <span class="card-title">VR Organ Viewer</span>
+      <span class="card-text">Kidney, heart, tongue, brain and eye as real volumetric scans, slowly turning in a circle around you.</span>
     </a>
     <a class="card" href="projects/vr_organ/index_controllers.html">
-      <img src="projects/vr_organ/thumbnail_controllers2.webp" alt="" />
+      <img src="projects/vr_organ/thumbnail_controllers2.webp" alt="" loading="lazy" decoding="async" />
       <span class="card-title">Interactive VR Organ Viewer</span>
+      <span class="card-text">The same organs, now yours to handle: scale and rotate them, peel through the tissue, swap the colormap.</span>
     </a>
     <a class="card" href="projects/vr_worms/index.html">
-      <img src="projects/vr_worms/thumbnail.webp" alt="" />
+      <img src="projects/vr_worms/thumbnail.webp" alt="" loading="lazy" decoding="async" />
       <span class="card-title">Interactive VR C.Elegans Viewer</span>
+      <span class="card-text">A microscopy stack of worms next to its ground-truth mask and a StarDist prediction, to compare segmentations by eye.</span>
     </a>
     <a class="card" href="projects/vr_cubes/index.html">
-      <img src="projects/vr_cubes/thumbnail.webp" alt="" />
+      <img src="projects/vr_cubes/thumbnail.webp" alt="" loading="lazy" decoding="async" />
       <span class="card-title">Cubes in VR</span>
+      <span class="card-text">26 colourful cubes spinning around you. The simplest scene here, and a quick check that your headset works.</span>
     </a>
     <a class="card" href="projects/earth/index.html">
-      <img src="projects/earth/thumbnail.webp" alt="" />
+      <img src="projects/earth/thumbnail.webp" alt="" loading="lazy" decoding="async" />
       <span class="card-title">Earth</span>
+      <span class="card-text">Our planet with clouds, city lights and a glowing atmosphere, adrift in a psychedelic swarm of tiny Earths.</span>
     </a>
   </div>
 </body>
