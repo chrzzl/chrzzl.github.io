@@ -162,6 +162,7 @@ export function startOrganViewer({ controls = false } = {}) {
         vertexShader: shader.vertexShader,
         fragmentShader: shader.fragmentShader,
         side: THREE.BackSide,
+        transparent: true, // MIP fades out where the volume is empty; soft iso edges
       });
       const mesh = new THREE.Mesh(geometry, volumeMaterials[organ]);
       mesh.position.set(-sx / 2, -sy / 2, -sz / 2); // center the box on its group

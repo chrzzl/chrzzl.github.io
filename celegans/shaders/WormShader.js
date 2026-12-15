@@ -87,6 +87,7 @@ const WormShader = {
 				#define MAX_STEPS 887
 				#endif
 				const int REFINEMENT_STEPS = 4;
+				const int BISECTION_STEPS = 5;
 				const float relative_step_size = 1.0;
 				const vec4 ambient_color = vec4(0.2, 0.4, 0.2, 1.0);
 				const vec4 diffuse_color = vec4(0.8, 0.2, 0.2, 1.0);
@@ -132,6 +133,11 @@ const WormShader = {
 						// Get starting location and step vector in texture coordinates
 						vec3 step = ((v_position - front) / u_size) / float(nsteps);
 						vec3 start_loc = front / u_size;
+
+						// Start each ray a different fraction of a step deep (interleaved
+						// gradient noise): turns the banding of a fixed sampling grid into
+						// fine, even noise.
+						start_loc += step * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 
 						// For testing: show the number of steps. This helps to establish
 						// whether the rays are correctly oriented
@@ -181,6 +187,17 @@ const WormShader = {
 				}
 
 
+				// Surface crossing between a point below the threshold (lo) and one
+				// above it (hi), found by bisection.
+				vec3 refine_crossing(vec3 lo, vec3 hi) {
+						for (int i = 0; i < BISECTION_STEPS; i++) {
+								vec3 mid = 0.5 * (lo + hi);
+								if (sample1(mid) > u_renderthreshold) hi = mid; else lo = mid;
+						}
+						return hi;
+				}
+
+
 				void cast_iso(vec3 start_loc, vec3 step, int nsteps, vec3 view_ray) {
 
 						gl_FragColor = vec4(0.0);	// init transparent
@@ -210,15 +227,19 @@ const WormShader = {
 								float val = sample1(loc);
 
 								if (val > low_threshold) {
-										// Take the last interval in smaller steps
-										vec3 iloc = loc - 0.5 * step;
+										// Close to (or past) the surface: walk the last interval, and a
+										// little beyond, in smaller steps; then pin the crossing down
+										// by bisection.
 										vec3 istep = step / float(REFINEMENT_STEPS);
-										for (int i=0; i<REFINEMENT_STEPS; i++) {
-												val = sample1(iloc);
-												if (val > u_renderthreshold) {
-														gl_FragColor = add_lighting(val, iloc, dstep, view_ray);
+										vec3 lo = loc - step;
+										vec3 iloc = lo + istep;
+										for (int i=0; i<REFINEMENT_STEPS + 2; i++) {
+												if (sample1(iloc) > u_renderthreshold) {
+														vec3 hit = refine_crossing(lo, iloc);
+														gl_FragColor = add_lighting(sample1(hit), hit, dstep, view_ray);
 														return;
 												}
+												lo = iloc;
 												iloc += istep;
 										}
 								}
@@ -245,9 +266,14 @@ const WormShader = {
 					float sz1 = sample1(loc - gz);
 					float sz2 = sample1(loc + gz);
 
-					// Gradient
+					// Gradient, plus half of a twice as wide one: smoother normals, so
+					// less speckle on thin, noisy structures
 					vec3 N = vec3(sx1 - sx2, sy1 - sy2, sz1 - sz2);
-					N = normalize(N);
+					N += 0.5 * vec3(
+						sample1(loc - 2.0 * gx) - sample1(loc + 2.0 * gx),
+						sample1(loc - 2.0 * gy) - sample1(loc + 2.0 * gy),
+						sample1(loc - 2.0 * gz) - sample1(loc + 2.0 * gz));
+					N = length(N) > 1e-6 ? normalize(N) : -V;
 
 					// Preserve your intensity modulation exactly:
 					// val = max( max(val, max(sx1,sx2)), max(max(sy1,sy2), max(sz1,sz2)) )
