@@ -1,0 +1,99 @@
+/* Base style for all full-screen project pages. */
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+canvas {
+  display: block;
+}
+
+/* Credit box of the VR viewers (shared/vrScene.js, addCredits) */
+#credits {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 999;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #888;
+  font-family: sans-serif;
+  font-size: 12px;
+}
+
+#credits a {
+  color: inherit;
+}
+
+/* Loading overlay of the volume viewers (shared/loading.js) */
+#loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1001;
+  width: min(360px, 80vw);
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: rgba(20, 20, 20, 0.85);
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+#loading .bar {
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 3px;
+  background: #333;
+  overflow: hidden;
+}
+
+#loading .fill {
+  width: 0;
+  height: 100%;
+  background: #00c8ff;
+  transition: width 0.2s ease;
+}
+
+#loading .error {
+  color: #ff6b6b;
+}
+
+#loading .error:not(:empty) {
+  margin-top: 10px;
+}
+
+#loading.failed {
+  pointer-events: auto;
+}
+
+#loading.failed .fill {
+  background: #ff6b6b;
+}
+
+#loading.finished {
+  opacity: 0;
+}
+
+/* Navigation hint for viewing without a headset (shared/vrScene.js) */
+#desktop-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 999;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #aaa;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}

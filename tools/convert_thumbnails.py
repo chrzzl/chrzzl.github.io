@@ -3,8 +3,8 @@
 The originals (`*thumbnail*.jpg`) live in the untracked raw/ folder, at the same
 relative path their .webp goes to in the site, e.g.
 
-    raw/projects/vr_organ/thumbnail.jpg  ->  projects/vr_organ/thumbnail.webp
-    raw/transurfia/thumbnail.jpg         ->  transurfia/thumbnail.webp
+    raw/organs/thumbnail.jpg      ->  organs/thumbnail.webp
+    raw/transurfia/thumbnail.jpg  ->  transurfia/thumbnail.webp
 
 Run from anywhere: python tools/convert_thumbnails.py
 """

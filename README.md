@@ -35,34 +35,29 @@ grid, `C` to hide the columns.
 
 ## VR Organ Viewer
 
-[`projects/vr_organ/`](projects/vr_organ/) ·
-[open](https://chrzzl.github.io/projects/vr_organ/)
+[`organs/`](organs/) ·
+[open](https://chrzzl.github.io/organs/)
 
 Five human organs — kidney, heart, tongue, brain and eye — as real volumetric
-scan data, ray-marched in VR. Each one hangs in front of you and turns slowly
-on its own; this is the look-only version, with no controls in the way. Rendering is
-per-pixel through the volume rather than from a mesh, so you are seeing the
-measured density itself, shaded either as maximum intensity projection or as an
-isosurface at a per-organ threshold.
+scan data, ray-marched in VR. Rendering is per-pixel through the volume rather
+than from a mesh, so you are seeing the measured density itself, shaded either
+as maximum intensity projection or as an isosurface at a per-organ threshold.
+
+By default each organ hangs in front of you and turns slowly on its own, with no
+controls in the way. Switch the controls on (in the panel, or open
+[`organs/?controls=1`](https://chrzzl.github.io/organs/?controls=1)) and your VR
+controllers cast pointers at panels beside the specimen: scale and rotate it,
+slide the isosurface threshold to peel through the tissue, flip between MIP and
+isosurface, and change the colormap. Useful for getting a feel for how much of
+what you see in a volume rendering is the data and how much is the transfer
+function.
 
 Data by K. Kräker (Müller/Dechend Lab).
 
-## Interactive VR Organ Viewer
-
-[`projects/vr_organ/index_controllers.html`](projects/vr_organ/index_controllers.html) ·
-[open](https://chrzzl.github.io/projects/vr_organ/index_controllers.html)
-
-The same five organs, with the controls handed to you. Your VR controllers cast
-pointers at panels floating beside the specimen, and from there you can switch
-organ, scale and rotate it, slide the isosurface threshold to peel through the
-tissue, flip between MIP and isosurface, and change the colormap. Useful for
-getting a feel for how much of what you see in a volume rendering is the data
-and how much is the transfer function.
-
 ## Interactive VR C. elegans Viewer
 
-[`projects/vr_worms/`](projects/vr_worms/) ·
-[open](https://chrzzl.github.io/projects/vr_worms/)
+[`celegans/`](celegans/) ·
+[open](https://chrzzl.github.io/celegans/)
 
 A microscopy stack of *C. elegans* nematodes shown three ways at once: the raw
 volume, a ground-truth segmentation mask, and a StarDist segmentation
@@ -81,8 +76,8 @@ Zenodo, [doi:10.5281/zenodo.7628038](https://doi.org/10.5281/zenodo.7628038).
 
 ## Cubes in VR
 
-[`projects/vr_cubes/`](projects/vr_cubes/) ·
-[open](https://chrzzl.github.io/projects/vr_cubes/)
+[`cubes/`](cubes/) ·
+[open](https://chrzzl.github.io/cubes/)
 
 The smallest useful WebXR scene: 26 coloured cubes on a 3×3×3 lattice around
 where you are standing, rotating. It is the starting point the others grew out
@@ -91,12 +86,12 @@ all actually working before loading anything heavy.
 
 ## Earth
 
-[`projects/earth/`](projects/earth/) ·
-[open](https://chrzzl.github.io/projects/earth/)
+[`earth/`](earth/) ·
+[open](https://chrzzl.github.io/earth/)
 
 A spinning Earth with clouds, city lights and a glowing atmosphere, in a
 swarm of tiny Earths. Not VR: drag to orbit. Built along a three.js tutorial,
-see [its README](projects/earth/README.md) for credits.
+see [its README](earth/README.md) for credits.
 
 ---
 
@@ -106,12 +101,12 @@ see [its README](projects/earth/README.md) for credits.
 index.html          landing page
 images/             favicon and the link-preview image
 transurfia/         Transurfia (self-contained; see its README)
-projects/
-  shared/           code, styles and colormaps shared by the VR viewers
-  vr_organ/         organ viewer (both pages share organViewer.js)
-  vr_worms/         C. elegans viewer
-  vr_cubes/         cubes
-  earth/            Earth
+organs/             organ viewer
+celegans/           C. elegans viewer
+cubes/              cubes
+earth/              Earth
+shared/             code, styles and colormaps shared by the VR viewers
+projects/           forwarding pages only, so old links keep working
 data/               the volumes the viewers load (.nrrd)
 vendor/three/       the subset of three.js the pages use (r173dev)
 tools/              scripts for preparing data and thumbnails (Python)

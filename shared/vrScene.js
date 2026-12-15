@@ -1,0 +1,243 @@
+// Building blocks shared by the WebXR volume viewers (organs, worms).
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { InteractiveGroup } from 'three/addons/interactive/InteractiveGroup.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// Standard standing eye position of the viewer.
+export const VR_POSITION = new THREE.Vector3(0, 1.7, 0);
+
+// ---------------------------------------------------------------------------
+// Renderer
+// ---------------------------------------------------------------------------
+
+// WebGL renderer with XR enabled, full window, plus the "Enter VR" button
+// placed at the top of the page.
+export function createXRRenderer() {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.xr.enabled = true;
+  document.body.appendChild(renderer.domElement);
+
+  const vrButton = VRButton.createButton(renderer);
+  vrButton.style.position = 'absolute';
+  vrButton.style.top = '50px';
+  vrButton.style.height = '50px';
+  vrButton.style.zIndex = '999';
+  document.body.appendChild(vrButton);
+
+  return renderer;
+}
+
+export function resizeWithWindow(camera, renderer) {
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Controllers and GUI panels
+// ---------------------------------------------------------------------------
+
+// Both XR controllers, each with a pointer ray, plus their hand-held models.
+export function addControllers(scene, renderer) {
+  const rayGeometry = new THREE.BufferGeometry()
+    .setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -5)]);
+  const factory = new XRControllerModelFactory();
+  const controllers = [];
+
+  for (let i = 0; i < 2; i++) {
+    const controller = renderer.xr.getController(i);
+    controller.add(new THREE.Line(rayGeometry));
+    scene.add(controller);
+    controllers.push(controller);
+
+    const grip = renderer.xr.getControllerGrip(i);
+    grip.add(factory.createControllerModel(grip));
+    scene.add(grip);
+  }
+  return controllers;
+}
+
+// Group whose children (HTMLMesh panels) react to the mouse and to the
+// controllers' rays.
+export function createPanelGroup(scene, renderer, camera, controllers) {
+  const group = new InteractiveGroup();
+  group.listenToPointerEvents(renderer, camera);
+  for (const controller of controllers) group.listenToXRControllerEvents(controller);
+  scene.add(group);
+  return group;
+}
+
+// Put a panel on a circle around the viewer's feet axis: `angle` around the
+// viewer (0 = straight ahead, -z), `distance` from the axis, at `height`,
+// facing `target`, then shifted sideways along its own x axis by `sideOffset`.
+export function placePanel(mesh, { angle = 0, distance, height, sideOffset = 0, scale, target = VR_POSITION }) {
+  mesh.position.set(Math.sin(angle) * distance, height, -Math.cos(angle) * distance);
+  mesh.lookAt(target);
+  const sideways = new THREE.Vector3(1, 0, 0).applyQuaternion(mesh.quaternion).multiplyScalar(sideOffset);
+  mesh.position.add(sideways);
+  mesh.scale.setScalar(scale);
+}
+
+// ---------------------------------------------------------------------------
+// Desktop navigation (outside VR)
+// ---------------------------------------------------------------------------
+
+/**
+ * Mouse orbit/zoom around `target` for viewing without a headset. Switched off
+ * during a VR session (the headset drives the camera then) and reset to the
+ * standing pose when the session ends.
+ *
+ * If `panelGroup` is given, orbiting pauses while the pointer is pressed on one
+ * of its panels, so dragging a slider does not also turn the camera.
+ *
+ * Call `controls.update()` once per frame (only needed for damping) and use
+ * `lookAtTarget(point)` to turn the view towards something else.
+ */
+export function addDesktopControls(camera, renderer, { target, panelGroup = null }) {
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.1;
+
+  function lookAtTarget(point) {
+    camera.position.copy(VR_POSITION);
+    controls.target.copy(point);
+    controls.update();
+  }
+  lookAtTarget(target);
+
+  if (panelGroup) {
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    // capture phase: runs before OrbitControls' own pointerdown handler
+    renderer.domElement.addEventListener('pointerdown', (event) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(pointer, camera);
+      const onPanel = raycaster.intersectObjects(panelGroup.children, false).length > 0;
+      if (onPanel && !renderer.xr.isPresenting) controls.enabled = false;
+    }, { capture: true });
+    // on the canvas itself, capture phase: InteractiveGroup stops pointer
+    // events from bubbling past the canvas, so a window listener never fires
+    const release = () => {
+      if (!renderer.xr.isPresenting) controls.enabled = true;
+    };
+    renderer.domElement.addEventListener('pointerup', release, { capture: true });
+    renderer.domElement.addEventListener('pointercancel', release, { capture: true });
+  }
+
+  renderer.xr.addEventListener('sessionstart', () => { controls.enabled = false; });
+  renderer.xr.addEventListener('sessionend', () => {
+    controls.enabled = true;
+    lookAtTarget(controls.target.clone());
+  });
+
+  return { controls, lookAtTarget };
+}
+
+// One line at the bottom of the page on how to look around without a
+// headset, prefixed with a notice if this browser cannot start VR at all.
+// Hidden during a VR session. Styled in base.css (#desktop-hint).
+export function addDesktopHint(renderer, text = 'Drag to orbit, scroll to zoom.') {
+  const hint = document.createElement('div');
+  hint.id = 'desktop-hint';
+  hint.textContent = text;
+  document.body.appendChild(hint);
+
+  const xr = navigator.xr;
+  const check = xr ? xr.isSessionSupported('immersive-vr').catch(() => false) : Promise.resolve(false);
+  check.then((supported) => {
+    if (!supported) hint.textContent = `No VR headset found. ${text}`;
+  });
+
+  renderer.xr.addEventListener('sessionstart', () => { hint.style.display = 'none'; });
+  renderer.xr.addEventListener('sessionend', () => { hint.style.display = ''; });
+}
+
+// ---------------------------------------------------------------------------
+// Scene dressing
+// ---------------------------------------------------------------------------
+
+export function addOverheadLight(scene) {
+  const light = new THREE.DirectionalLight(0xffffff, 1);
+  light.position.set(0, 1, 0);
+  scene.add(light);
+}
+
+// Metallic disc to stand on, top face at y = 0, with concentric rings and
+// radial lines drawn on it.
+export function addCylindricalFloor(scene, { radius = 2, height = 0.1, radialSegments = 64, rings = 5, radialLines = 10 } = {}) {
+  const cylinder = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, height, radialSegments),
+    new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.6, roughness: 0.2 })
+  );
+  cylinder.position.y = -height / 2;
+  scene.add(cylinder);
+
+  const lineMaterial = new THREE.LineBasicMaterial({ color: 0xffffff });
+
+  for (let i = 1; i <= rings; i++) {
+    const circle = new THREE.CircleGeometry(i * radius / rings, radialSegments);
+    circle.rotateX(-Math.PI / 2);
+    const ring = new THREE.LineSegments(new THREE.EdgesGeometry(circle), lineMaterial);
+    ring.position.y = 0.01; // just above the floor, against z-fighting
+    scene.add(ring);
+  }
+
+  const center = new THREE.Vector3(0, 0.011, 0);
+  for (let i = 0; i < radialLines; i++) {
+    const angle = (i / radialLines) * Math.PI * 2;
+    const end = new THREE.Vector3(Math.cos(angle) * radius, center.y, Math.sin(angle) * radius);
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([center, end]), lineMaterial));
+  }
+}
+
+// Credit box in the top right corner, hidden while in VR. Styled in base.css.
+export function addCredits(renderer, html) {
+  const credits = document.createElement('div');
+  credits.id = 'credits';
+  credits.innerHTML = html;
+  document.body.appendChild(credits);
+
+  renderer.xr.addEventListener('sessionstart', () => { credits.style.display = 'none'; });
+  renderer.xr.addEventListener('sessionend', () => { credits.style.display = ''; });
+}
+
+// ---------------------------------------------------------------------------
+// Volume rendering
+// ---------------------------------------------------------------------------
+
+// Loop bound (MAX_STEPS define) for the ray-marching shaders: a ray through a
+// box of sx*sy*sz voxels is at most its diagonal long, sampled one voxel apart.
+export function volumeStepLimit(sx, sy, sz) {
+  return Math.ceil(Math.hypot(sx, sy, sz)) + 1;
+}
+
+// ---------------------------------------------------------------------------
+// Colormaps
+// ---------------------------------------------------------------------------
+
+// Numbered as the viewers' "Colormap" sliders count them.
+const COLORMAP_FILES = {
+  1: 'cm_turbo.png',
+  2: 'cm_inferno.png',
+  3: 'cm_plasma.png',
+  4: 'cm_viridis.png',
+  5: 'cm_random_hue.png', // random hue per value, for instance labels
+};
+
+export function loadColormaps(ids) {
+  const loader = new THREE.TextureLoader();
+  const maps = {};
+  for (const id of ids) {
+    maps[id] = loader.load(new URL(`./textures/${COLORMAP_FILES[id]}`, import.meta.url).href);
+  }
+  return maps;
+}

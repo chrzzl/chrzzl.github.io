@@ -1,0 +1,304 @@
+// VR organ viewer: five volumetric organ scans on a circle around the viewer.
+//
+// Two modes, switchable at any time (desktop: checkbox in the Organ Selection
+// box; VR: the small "Controls" panel under each organ):
+//   look-only - organs turn slowly and a little larger, no panels
+//   controls  - per-organ panels to scale, rotate, threshold and recolour
+// The mode is kept in the URL (?controls=1), so a shared link opens the same way.
+import * as THREE from 'three';
+import { NRRDLoader } from 'three/addons/loaders/NRRDLoader.js';
+import { HTMLMesh } from 'three/addons/interactive/HTMLMesh.js';
+import { GUI } from 'three/addons/libs/lil-gui.module.min.js';
+
+import {
+  VR_POSITION, createXRRenderer, resizeWithWindow, addControllers, createPanelGroup,
+  placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
+  addDesktopControls, addDesktopHint, volumeStepLimit,
+} from '../shared/vrScene.js';
+import { createLoadingOverlay } from '../shared/loading.js';
+import { VolumeRenderShader1 } from './shaders/VolumeShader.js';
+
+const FOV = 80;
+const DISTANCE = 170;      // organ distance from the viewer
+const FILESUFFIX = '2MB';  // which resolution of data/<organ>_<suffix>.nrrd to load
+const START_ORGAN = 'kidney';
+const SCALE_COEFF = 0.5;
+const LOOK_SCALE = 1.5;          // organ scale in look-only mode (slider units)
+const ROTATION_SPEED = 0.002;    // radians per frame in look-only mode
+
+const organs = ['kidney', 'heart', 'tongue', 'brain', 'eye'];
+
+const organTitles = {
+  eye: 'Eye',
+  heart: 'Heart',
+  tongue: 'Tongue',
+  brain: 'Brain',
+  kidney: 'Kidney',
+};
+
+// Isosurface threshold per organ, on data normalized to 0..1
+const isoThresholds = {
+  eye: 0.19,
+  heart: 0.50,
+  tongue: 0.45,
+  brain: 0.26,
+  kidney: 0.40,
+};
+
+// Fixed orientation per organ so each faces the viewer sensibly
+const deg = Math.PI / 180;
+const rotations = {
+  eye: new THREE.Euler(-17 * deg, -120 * deg, -85 * deg),
+  heart: new THREE.Euler(0, 80 * deg, 90 * deg),
+  tongue: new THREE.Euler(-22 * deg, 0, 0),
+  brain: new THREE.Euler(0, -90 * deg, 90 * deg),
+  kidney: new THREE.Euler(108 * deg, 180 * deg, 0),
+};
+
+// Height of the small mode panel under each organ, just above its control panels.
+const MODE_PANEL_HEIGHT = 0.15;
+
+const CREDITS = 'Code by C. Karg from Kainmüller Lab <br>Data by K. Kräker from Müller/Dechend Lab';
+
+/**
+ * @param {object} options
+ * @param {boolean} options.controls  start with the control panels shown
+ */
+export function startOrganViewer({ controls = false } = {}) {
+  const scene = new THREE.Scene();
+  const centers = organCenters(DISTANCE);
+  const rotatingGroups = {};   // per organ: user transforms (scale, rotation)
+  const volumeMaterials = {};  // per organ, once loaded
+  const cmtextures = loadColormaps([1, 2, 3, 4]);
+  const loading = createLoadingOverlay(organs);
+  let controlsOn = controls;
+  const organPanels = {};      // per organ: its control panels (HTMLMesh)
+  const modeDisplays = [];     // GUI controllers showing the mode, kept in sync
+
+  const organParams = {};
+  for (const organ of organs) {
+    organParams[organ] = {
+      threshold: isoThresholds[organ],
+      scale: 1,
+      rotLR: 0,
+      rotUD: 0,
+      colormap: 1,
+      useIsoSurface: 1,
+    };
+  }
+
+  const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.1, 5000);
+  camera.position.copy(VR_POSITION);
+
+  addOverheadLight(scene);
+
+  for (const organ of organs) {
+    rotatingGroups[organ] = new THREE.Group();
+    scene.add(rotatingGroups[organ]);
+    loadOrganVolume(organ);
+  }
+
+  addCylindricalFloor(scene);
+
+  const renderer = createXRRenderer();
+  const controllers = addControllers(scene, renderer);
+
+  const panelGroup = addOrganPanels();
+  const desktop = addDesktopControls(camera, renderer, { target: centers[START_ORGAN], panelGroup });
+  addOrganSelection();
+  setControls(controlsOn);
+  addCredits(renderer, CREDITS);
+  addDesktopHint(renderer);
+  resizeWithWindow(camera, renderer);
+
+  renderer.setAnimationLoop(() => {
+    if (!renderer.xr.isPresenting) desktop.controls.update();
+    if (!controlsOn) {
+      for (const organ of organs) rotatingGroups[organ].rotation.y += ROTATION_SPEED;
+    }
+    // GUI panels need no per-frame update: HTMLMesh redraws itself when the
+    // panel's DOM changes.
+    renderer.render(scene, camera);
+  });
+
+  // -------------------------------------------------------------------------
+
+  function loadOrganVolume(organ) {
+    const url = `../data/${organ}_${FILESUFFIX}.nrrd`;
+    const onProgress = (event) => loading.progress(organ, event);
+    const onError = (error) => loading.fail(organ, error);
+    new NRRDLoader().load(url, (volume) => {
+      const sx = volume.xLength;
+      const sy = volume.yLength;
+      const sz = volume.zLength;
+      const texture = new THREE.Data3DTexture(volume.data, sx, sy, sz);
+      texture.format = THREE.RedFormat;
+      texture.type = THREE.FloatType;
+      texture.minFilter = texture.magFilter = THREE.LinearFilter;
+      texture.unpackAlignment = 1;
+      texture.needsUpdate = true;
+
+      const shader = VolumeRenderShader1;
+      const uniforms = THREE.UniformsUtils.clone(shader.uniforms);
+      uniforms['u_data'].value = texture;
+      uniforms['u_size'].value.set(sx, sy, sz);
+      uniforms['u_clim'].value.set(0, 1);
+      uniforms['u_renderstyle'].value = organParams[organ].useIsoSurface;
+      uniforms['u_renderthreshold'].value = organParams[organ].threshold;
+      uniforms['u_cmdata'].value = cmtextures[organParams[organ].colormap];
+
+      const geometry = new THREE.BoxGeometry(sx, sy, sz);
+      geometry.translate(sx / 2, sy / 2, sz / 2);
+      volumeMaterials[organ] = new THREE.ShaderMaterial({
+        defines: { MAX_STEPS: volumeStepLimit(sx, sy, sz) },
+        uniforms,
+        vertexShader: shader.vertexShader,
+        fragmentShader: shader.fragmentShader,
+        side: THREE.BackSide,
+      });
+      const mesh = new THREE.Mesh(geometry, volumeMaterials[organ]);
+      mesh.position.set(-sx / 2, -sy / 2, -sz / 2); // center the box on its group
+
+      // yawGroup: placed on the circle, facing the viewer
+      //  └ rotatingGroups[organ]: user scale / rotation
+      //     └ placingGroup: fixed per-organ orientation
+      //        └ mesh
+      const yawGroup = new THREE.Group();
+      const placingGroup = new THREE.Group();
+      scene.add(yawGroup);
+      yawGroup.add(rotatingGroups[organ]);
+      rotatingGroups[organ].add(placingGroup);
+      placingGroup.add(mesh);
+
+      yawGroup.position.copy(centers[organ]);
+      yawGroup.lookAt(VR_POSITION);
+      placingGroup.rotation.copy(rotations[organ]);
+      applyOrganTransform(organ);
+      loading.done(organ);
+    }, onProgress, onError);
+  }
+
+  // Scale and rotation of one organ for the current mode: the sliders' values
+  // with controls on; the larger look-only scale, turning about y, with them off.
+  function applyOrganTransform(organ) {
+    const group = rotatingGroups[organ];
+    const params = organParams[organ];
+    if (controlsOn) {
+      group.scale.setScalar(params.scale * SCALE_COEFF);
+      group.rotation.set(params.rotUD * deg, params.rotLR * deg, 0);
+    } else {
+      group.scale.setScalar(LOOK_SCALE * SCALE_COEFF);
+      group.rotation.x = 0;
+    }
+  }
+
+  // Switch between look-only and controls. Hidden panels are taken out of the
+  // interactive group rather than made invisible: the raycaster does not skip
+  // invisible objects, so a hidden panel could still be clicked.
+  function setControls(on) {
+    controlsOn = on;
+    for (const organ of organs) {
+      applyOrganTransform(organ);
+      for (const mesh of organPanels[organ]) {
+        if (on) panelGroup.add(mesh); else panelGroup.remove(mesh);
+      }
+    }
+    for (const display of modeDisplays) display.sync();
+
+    const url = new URL(window.location.href);
+    if (on) url.searchParams.set('controls', '1'); else url.searchParams.delete('controls');
+    window.history.replaceState(null, '', url);
+  }
+
+  function setUniform(organ, name, value) {
+    if (volumeMaterials[organ]) volumeMaterials[organ].uniforms[name].value = value;
+  }
+
+  // Below each organ: a small mode panel (always there), and with controls on,
+  // transforms on the right and visualization on the left.
+  function addOrganPanels() {
+    const panelGroup = createPanelGroup(scene, renderer, camera, controllers);
+    const placement = { distance: 3.5, height: -0.5, scale: 6.0 };
+    const sideOffset = 0.75;
+    const guiWidth = 250;
+
+    for (const organ of organs) {
+      const angle = (organs.indexOf(organ) / organs.length) * Math.PI * 2;
+      const params = organParams[organ];
+
+      // Mode switch. A 0/1 slider rather than a checkbox: on a VR panel a
+      // click reaches both a checkbox and its label, which toggles it twice.
+      const mode = { controls: controlsOn ? 1 : 0 };
+      const modeGui = new GUI({ width: guiWidth });
+      modeGui.title(organTitles[organ]);
+      const modeSlider = modeGui.add(mode, 'controls', 0, 1, 1).name('Controls off <> on')
+        .onChange((v) => setControls(v === 1));
+      modeGui.domElement.style.visibility = 'hidden';
+      modeDisplays.push({ sync: () => { mode.controls = controlsOn ? 1 : 0; modeSlider.updateDisplay(); } });
+
+      const modeMesh = new HTMLMesh(modeGui.domElement);
+      placePanel(modeMesh, { ...placement, height: MODE_PANEL_HEIGHT, angle });
+      panelGroup.add(modeMesh);
+
+      const transformsGui = new GUI({ width: guiWidth });
+      transformsGui.title(`${organTitles[organ]} - Transforms`);
+      transformsGui.add(params, 'scale', 1, 3, 0.1).name('Scale').onChange(() => applyOrganTransform(organ));
+      transformsGui.add(params, 'rotLR', -180, 180, 1).name('Rotate Left/Right').onChange(() => applyOrganTransform(organ));
+      transformsGui.add(params, 'rotUD', -180, 180, 1).name('Rotate Up/Down').onChange(() => applyOrganTransform(organ));
+      transformsGui.domElement.style.visibility = 'hidden';
+
+      const dataGui = new GUI({ width: guiWidth });
+      dataGui.title(`${organTitles[organ]} - Visualization`);
+      dataGui.add(params, 'useIsoSurface', 0, 1, 1).name('MIP <> Isosurface').onChange((v) => {
+        setUniform(organ, 'u_renderstyle', v ? 1 : 0);
+      });
+      dataGui.add(params, 'threshold', 0, 1, 0.01).name('Isosurf. Threshold').onChange((v) => {
+        setUniform(organ, 'u_renderthreshold', v);
+      });
+      dataGui.add(params, 'colormap', 1, 4, 1).name('Colormap').onChange((v) => {
+        setUniform(organ, 'u_cmdata', cmtextures[v]);
+      });
+      dataGui.domElement.style.visibility = 'hidden';
+
+      const transformsMesh = new HTMLMesh(transformsGui.domElement);
+      placePanel(transformsMesh, { ...placement, angle, sideOffset });
+      const dataMesh = new HTMLMesh(dataGui.domElement);
+      placePanel(dataMesh, { ...placement, angle, sideOffset: -sideOffset });
+
+      organPanels[organ] = [transformsMesh, dataMesh]; // added by setControls()
+    }
+    return panelGroup;
+  }
+
+  // Desktop-only box: turn the view to another organ, switch the controls.
+  function addOrganSelection() {
+    const htmlGUI = new GUI({ width: 200 });
+    htmlGUI.title('Organ Selection');
+    Object.assign(htmlGUI.domElement.style, {
+      position: 'absolute',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      top: '100px',
+      zIndex: '1000',
+    });
+
+    const guiParams = { selectedOrgan: START_ORGAN };
+    htmlGUI.add(guiParams, 'selectedOrgan', Object.keys(organTitles)).name('Organ Selection').onChange((organ) => {
+      desktop.lookAtTarget(centers[organ]);
+    });
+
+    const mode = { controls: controlsOn };
+    const checkbox = htmlGUI.add(mode, 'controls').name('Controls').onChange((v) => setControls(v));
+    modeDisplays.push({ sync: () => { mode.controls = controlsOn; checkbox.updateDisplay(); } });
+  }
+}
+
+// Organs evenly spaced on a circle of radius `distance` around the viewer, at eye height.
+function organCenters(distance) {
+  const centers = {};
+  for (const organ of organs) {
+    const angle = (organs.indexOf(organ) / organs.length) * Math.PI * 2;
+    centers[organ] = new THREE.Vector3(Math.sin(angle) * distance, VR_POSITION.y, -Math.cos(angle) * distance);
+  }
+  return centers;
+}

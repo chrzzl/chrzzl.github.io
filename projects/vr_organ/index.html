@@ -1,26 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 	<head>
-		<title>Organ Viewer for Virtual Reality</title>
-  		<link rel="icon" href="../../images/loeffi_32.png" type="image/png" />
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, initial-scale=1.0">
-		<link type="text/css" rel="stylesheet" href="../shared/base.css">
+		<title>The organ viewer has moved</title>
+		<!-- Old address, kept so shared links still work. -->
+		<meta http-equiv="refresh" content="0; url=../../organs/">
+		<link rel="canonical" href="../../organs/">
+		<script>window.location.replace('../../organs/' + window.location.search + window.location.hash);</script>
 	</head>
 	<body>
-		<script type="importmap">
-			{
-				"imports": {
-					"three": "../../vendor/three/three.module.js",
-					"three/addons/": "../../vendor/three/addons/"
-				}
-			}
-		</script>
-
-		<script type="module">
-			import { startOrganViewer } from './organViewer.js';
-			// ?controls=1 opens with the control panels shown
-			startOrganViewer({ controls: new URLSearchParams(window.location.search).get('controls') === '1' });
-		</script>
+		<p>The organ viewer has moved: <a href="../../organs/">open it here</a>.</p>
 	</body>
 </html>
