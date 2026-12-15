@@ -19,8 +19,8 @@
 
 		<script type="module">
 			import { startOrganViewer } from './organViewer.js';
-			// Look-only: organs turn slowly, no panels
-			startOrganViewer({ interactive: false, rotationSpeed: 0.002, initialScale: 1.5 });
+			// ?controls=1 opens with the control panels shown
+			startOrganViewer({ controls: new URLSearchParams(window.location.search).get('controls') === '1' });
 		</script>
 	</body>
 </html>
