@@ -15,7 +15,7 @@ import {
   VR_POSITION, createXRRenderer, resizeWithWindow, addControllers, createPanelGroup,
   createPanelDock, placePanel, addOverheadLight, addCylindricalFloor, addCredits, loadColormaps,
   GRADIENT_COLORMAPS, addColormapSlider,
-  addDesktopControls, addDesktopHint, volumeStepLimit, startRenderLoop,
+  addDesktopControls, addDesktopHint, volumeStepLimit, startRenderLoop, createVolumeTexture,
 } from '../shared/vrScene.js';
 import { createLoadingOverlay } from '../shared/loading.js';
 import { VolumeRenderShader1 } from './shaders/VolumeShader.js';
@@ -139,12 +139,7 @@ export function startOrganViewer({ controls = false } = {}) {
       const sx = volume.xLength;
       const sy = volume.yLength;
       const sz = volume.zLength;
-      const texture = new THREE.Data3DTexture(volume.data, sx, sy, sz);
-      texture.format = THREE.RedFormat;
-      texture.type = THREE.FloatType;
-      texture.minFilter = texture.magFilter = THREE.LinearFilter;
-      texture.unpackAlignment = 1;
-      texture.needsUpdate = true;
+      const texture = createVolumeTexture(volume); // 8-bit, read as 0..1
 
       const shader = VolumeRenderShader1;
       const uniforms = THREE.UniformsUtils.clone(shader.uniforms);

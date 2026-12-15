@@ -171,8 +171,8 @@ const WormShader = {
 					float m1 = float(u_renderstyle == 1);
 					float m2 = float(u_renderstyle == 2);
 
-					// Mode 0: intensity normalization
-					float val0 = t / 255.0;
+					// Mode 0: intensities (8-bit texture, already 0..1)
+					float val0 = t;
 
 					// Mode 1: binary threshold → 0.5 if nonzero
 					float val1 = mix(0.0, 0.5, step(1e-6, abs(t)));

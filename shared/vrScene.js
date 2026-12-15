@@ -330,6 +330,35 @@ export function addCredits(renderer, html) {
 // Volume rendering
 // ---------------------------------------------------------------------------
 
+// 3D texture for a volume from NRRDLoader. 8-bit data becomes a normalized
+// texture (the shaders read 0..1); 16-bit labels are uploaded as half floats,
+// which hold whole numbers exactly up to 2048, so the shaders read the label
+// numbers themselves. Both use a half or a quarter of float32's GPU memory.
+export function createVolumeTexture(volume, filter = THREE.LinearFilter) {
+  let data = volume.data;
+  let type = THREE.FloatType;
+  if (data instanceof Uint8Array) {
+    type = THREE.UnsignedByteType;
+  } else if (data instanceof Int16Array || data instanceof Uint16Array) {
+    const min = Math.min(volume.min, 0);
+    const max = volume.max;
+    if (max > 2048 || min < -2048) throw new Error(`labels ${min}..${max} do not fit a half float exactly`);
+    const halfOf = new Uint16Array(max - min + 1); // lookup table: label -> half float bits
+    for (let i = 0; i < halfOf.length; i++) halfOf[i] = THREE.DataUtils.toHalfFloat(min + i);
+    const half = new Uint16Array(data.length);
+    for (let i = 0; i < data.length; i++) half[i] = halfOf[data[i] - min];
+    data = half;
+    type = THREE.HalfFloatType;
+  }
+  const texture = new THREE.Data3DTexture(data, volume.xLength, volume.yLength, volume.zLength);
+  texture.format = THREE.RedFormat;
+  texture.type = type;
+  texture.minFilter = texture.magFilter = filter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 // Loop bound (MAX_STEPS define) for the ray-marching shaders: a ray through a
 // box of sx*sy*sz voxels is at most its diagonal long, sampled one voxel apart.
 export function volumeStepLimit(sx, sy, sz) {
