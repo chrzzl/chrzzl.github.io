@@ -20,8 +20,7 @@ const WormShader = {
 		'u_cuttingthreshold': { value: 0.0 },
 		'u_maxlabel': { value: 700.0 },
 		'u_data': { value: null },
-		'u_cmdata': { value: null },
-		'u_lighting': { value: 0.5 }
+		'u_cmdata': { value: null }
 	},
 
 	vertexShader: /* glsl */`
@@ -74,7 +73,9 @@ const WormShader = {
 
 				uniform sampler3D u_data;
 				uniform sampler2D u_cmdata;
-				uniform float u_lighting;	// 0 = classic tinted Phong, 1 = neutral with rim light and AO
+				// Lighting: half the classic tinted Phong, half the neutral light with
+				// rim light and ambient occlusion (the mix that looked best)
+				const float LIGHTING_MIX = 0.5;
 
 				varying vec3 v_position;
 				varying vec4 v_nearpos;
@@ -325,7 +326,7 @@ const WormShader = {
 					// New: neutral light, so colormaps show their real colours, with
 					// ambient occlusion in crevices, a soft highlight, and a Fresnel rim
 					// light that makes silhouettes glow in the map's own colour
-					if (u_lighting > 0.0) {
+					{
 							// N points away from the viewer here (see the flip above): probe
 							// the open side, towards the viewer
 							float ao = ambient_occlusion(loc, -N);
@@ -335,7 +336,7 @@ const WormShader = {
 							vec3 lit = color.rgb * (0.35 * ao + 0.85 * lambertTerm * mix(1.0, ao, 0.5))
 								+ 0.3 * soft_specular * ao
 								+ 0.6 * rim * mix(color.rgb, vec3(1.0), 0.3);
-							final_color.rgb = mix(final_color.rgb, lit, u_lighting);
+							final_color.rgb = mix(final_color.rgb, lit, LIGHTING_MIX);
 					}
 
 					final_color.a = color.a;

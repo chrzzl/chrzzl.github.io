@@ -88,7 +88,6 @@ export function startOrganViewer({ controls = false } = {}) {
       colormap: 1,
       renderStyle: 1,   // 0 MIP, 1 isosurface, 2 volume
       density: 0.25,
-      lighting: 0.5,
     };
   }
 
@@ -153,7 +152,6 @@ export function startOrganViewer({ controls = false } = {}) {
       uniforms['u_density'].value = organParams[organ].density;
       uniforms['u_renderthreshold'].value = organParams[organ].threshold;
       uniforms['u_cmdata'].value = cmtextures[organParams[organ].colormap];
-      uniforms['u_lighting'].value = organParams[organ].lighting;
 
       const geometry = new THREE.BoxGeometry(sx, sy, sz);
       geometry.translate(sx / 2, sy / 2, sz / 2);
@@ -182,6 +180,10 @@ export function startOrganViewer({ controls = false } = {}) {
       yawGroup.position.copy(centers[organ]);
       yawGroup.lookAt(VR_POSITION);
       placingGroup.rotation.copy(rotations[organ]);
+      // the cut starts on the side facing the viewer in the organ's starting
+      // pose (+z of the yaw group) and then stays fixed to the organ
+      const towardsViewer = new THREE.Vector3(0, 0, 1).applyQuaternion(placingGroup.quaternion.clone().invert());
+      volumeMaterials[organ].uniforms['u_cutnormal'].value.copy(towardsViewer);
       applyOrganTransform(organ);
       volumeMaterials[organ].uniforms['u_fade'].value = 0; // faded in by fadeIn()
       loading.done(organ);
@@ -274,9 +276,6 @@ export function startOrganViewer({ controls = false } = {}) {
       });
       dataGui.add(params, 'density', 0.02, 0.5, 0.01).name('Volume Opacity').onChange((v) => {
         setUniform(organ, 'u_density', v);
-      });
-      dataGui.add(params, 'lighting', 0, 1, 0.05).name('Lighting old <> new').onChange((v) => {
-        setUniform(organ, 'u_lighting', v);
       });
       addColormapSlider(dataGui, 'Colormap', params.colormap, (id) => {
         params.colormap = id;

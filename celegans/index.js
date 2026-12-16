@@ -89,7 +89,6 @@ const transformParams = {
   leftrightOffset: 0,
   cuttingThreshold: 0,
   showInstanceSeg: 0, // toggle FG-BG <> instances for the mask volumes
-  lighting: 0.5,      // 0 = classic, 1 = neutral with rim light and AO
 };
 
 // ---------------------------------------------------------------------------
@@ -153,7 +152,6 @@ function loadWormVolume(worm) {
     uniforms['u_renderthreshold'].value = wormParams[worm].threshold;
     uniforms['u_cmdata'].value = cmtextures[wormParams[worm].colormap];
     uniforms['u_cuttingthreshold'].value = transformParams.cuttingThreshold;
-    uniforms['u_lighting'].value = transformParams.lighting;
     // instance colouring spreads the labels over the whole colormap
     // (StarDist also has negative labels; the shader colours by |label|)
     uniforms['u_maxlabel'].value = Math.max(Math.abs(volume.min), Math.abs(volume.max), 1);
@@ -227,9 +225,6 @@ function addWormPanels() {
     setUniform('raw', 'u_renderthreshold', v);
   });
   dataGui.add(transformParams, 'interwormDistance', 0, 1, 0.01).name('Interworm Distance').onChange(applyWormPositions);
-  dataGui.add(transformParams, 'lighting', 0, 1, 0.05).name('Lighting old <> new').onChange((v) => {
-    for (const worm of volumes) setUniform(worm, 'u_lighting', v);
-  });
   addColormapSlider(dataGui, 'Raw Colormap', wormParams['raw'].colormap, (id) => {
     wormParams['raw'].colormap = id;
     setUniform('raw', 'u_cmdata', cmtextures[id]);

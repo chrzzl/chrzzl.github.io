@@ -18,9 +18,9 @@ const VolumeRenderShader1 = {
 		'u_clim': { value: new Vector2( 1, 1 ) },
 		'u_data': { value: null },
 		'u_cmdata': { value: null },
-		'u_lighting': { value: 0.5 },
 		'u_density': { value: 0.25 },
 		'u_cut': { value: 0.0 },
+		'u_cutnormal': { value: new Vector3( 0, 0, 1 ) },
 		'u_fade': { value: 1.0 }
 	},
 
@@ -72,9 +72,12 @@ const VolumeRenderShader1 = {
 				uniform sampler3D u_data;
 				uniform sampler2D u_cmdata;
 				uniform float u_density;	// volume mode: opacity per sample of the densest values
-				uniform float u_cut;		// 0 = whole volume; towards 1, slices away the side facing the viewer
+				uniform float u_cut;		// 0 = whole volume; towards 1, slices away more and more
+				uniform vec3 u_cutnormal;	// volume coordinates: the side that is cut away first
 				uniform float u_fade;		// overall opacity, for fading in after loading
-				uniform float u_lighting;	// 0 = classic tinted Phong, 1 = neutral with rim light and AO
+				// Lighting: half the classic tinted Phong, half the neutral light with
+				// rim light and ambient occlusion (the mix that looked best)
+				const float LIGHTING_MIX = 0.5;
 
 				varying vec3 v_position;
 				varying vec4 v_nearpos;
@@ -145,20 +148,29 @@ const VolumeRenderShader1 = {
 						// fine, even noise.
 						start_loc += step * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 
-						// Cutting: a plane facing the viewer through the volume, moved from
-						// in front of it (u_cut 0) to behind it (1). Rays just start at the
-						// plane, which skips samples rather than adding work.
+						// Cutting: a plane fixed to the volume, normal u_cutnormal, moved from
+						// beyond its cut side (u_cut 0) through it. The ray is just shortened
+						// to the part on the kept side, which skips samples rather than
+						// adding work.
 						if (u_cut > 0.0) {
 								vec3 center = 0.5 * u_size;
-								vec3 n = normalize(center - v_cam_origin.xyz);	// away from the viewer
-								float plane = mix(-0.5, 0.5, u_cut) * length(u_size);
-								float along = dot(step * u_size, n);		// plane distance gained per step
-								float skip = ceil((plane - dot(start_loc * u_size - center, n)) / along);
-								if (skip > 0.0) {
-										if (skip >= float(nsteps))
-												discard;
+								float plane = mix(0.5, -0.5, u_cut) * length(u_size);
+								// signed distance beyond the plane at the ray start, change per step
+								float d0 = dot(start_loc * u_size - center, u_cutnormal) - plane;
+								float dd = dot(step * u_size, u_cutnormal);
+								if (abs(dd) < 1e-6) {
+										if (d0 > 0.0) discard;		// ray parallel to the plane, on the cut side
+								} else if (dd < 0.0) {
+										// entering from the cut side: start where the ray crosses the plane
+										float skip = max(ceil(d0 / -dd), 0.0);
+										if (skip >= float(nsteps)) discard;
 										start_loc += step * skip;
 										nsteps -= int(skip);
+								} else {
+										// leaving towards the cut side: stop at the plane
+										float keep = floor(-d0 / dd) + 1.0;
+										if (keep < 1.0) discard;
+										nsteps = min(nsteps, int(keep));
 								}
 						}
 
@@ -394,7 +406,7 @@ const VolumeRenderShader1 = {
 					// New: neutral light, so colormaps show their real colours, with
 					// ambient occlusion in crevices, a soft highlight, and a Fresnel rim
 					// light that makes silhouettes glow in the map's own colour
-					if (u_lighting > 0.0) {
+					{
 							// N points away from the viewer here (see the flip above): probe
 							// the open side, towards the viewer
 							float ao = ambient_occlusion(loc, -N);
@@ -404,7 +416,7 @@ const VolumeRenderShader1 = {
 							vec3 lit = color.rgb * (0.35 * ao + 0.85 * lambertTerm * mix(1.0, ao, 0.5))
 								+ 0.3 * soft_specular * ao
 								+ 0.6 * rim * mix(color.rgb, vec3(1.0), 0.3);
-							final_color.rgb = mix(final_color.rgb, lit, u_lighting);
+							final_color.rgb = mix(final_color.rgb, lit, LIGHTING_MIX);
 					}
 
 					final_color.a = color.a;
